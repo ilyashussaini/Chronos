@@ -221,3 +221,33 @@ fn late_inference_result_cannot_restore_deleted_history() {
         );
     }
 }
+
+#[test]
+fn late_passage_wins_once_and_old_vector_is_pending() {
+    let root = tempfile::tempdir().unwrap();
+    let mut archive = Archive::open(root.path()).unwrap();
+    let id = archive
+        .save(PNG, b"", 1, "Fixture", "Header\n\nCooling fan replacement")
+        .unwrap();
+    let sql = Connection::open(root.path().join("archive.sqlite3")).unwrap();
+    sql.execute(
+        "INSERT INTO embedding VALUES(?,?,?)",
+        rusqlite::params![id, "minilm-l6-v2-afdb6f1a-mean256-v1", vec![0u8; 1536]],
+    )
+    .unwrap();
+    assert!(archive.next_embedding().unwrap().is_some());
+    let mut first = vector();
+    first[0] = 0.5;
+    first.extend(vector());
+    archive.put_embedding(&id, &first).unwrap();
+    let hits = archive
+        .ranked("overheating", Mode::Semantic, &vector(), None, None, 0)
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].snippet, "Cooling fan replacement");
+    archive.delete(Some(&id)).unwrap();
+    assert!(archive
+        .ranked("heat", Mode::Semantic, &vector(), None, None, 0)
+        .unwrap()
+        .is_empty());
+}

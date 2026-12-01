@@ -52,7 +52,7 @@ fn main() -> Result<()> {
     let mut timings = Vec::new();
     while let Some((id, text)) = db.next_embedding()? {
         let t = Instant::now();
-        let vector = model.encode(&text)?;
+        let vector = model.encode_document(&text)?;
         timings.push(ms(t));
         db.put_embedding(&id, &vector)?;
     }
