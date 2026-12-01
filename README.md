@@ -46,7 +46,7 @@ These measurements use clean synthetic English content, Linux CPU inference and 
 
 1. Close any older Chronos instance. Open the portable build and check that your archive and thumbnails appear with **Capture off**.
 2. Open the bundled synthetic observatory document. Share only that window. Capture twice without editing, then change a digit and capture again. Check the saved and skipped counters.
-3. Pause, resume with a new source selection, and stop. Verify the stopped-screenshot preference with Snipping Tool and confirm exclusion during recording.
+3. Pause, resume the same source with one click, change source using the picker, and stop. Verify the stopped-screenshot preference with Snipping Tool and confirm exclusion during recording.
 4. Disconnect networking and restart. Search for **astronomy equipment**, inspect the image at actual size, filter by date, and delete only the synthetic test capture. Restart and verify its absence.
 5. Test the smallest window, your normal display scale and keyboard-only navigation. Windows native acceptance of this final redesign is pending.
 

@@ -72,7 +72,7 @@ To produce an NSIS installer on Windows, run `npm run tauri build`. Tauri places
 4. Search for **marigold telescope**. Open the matching result, choose **Actual size**, and read **Juniper Meridian** in the image. Check the local date filter against the capture date.
 5. Close Chronos completely and relaunch it. Confirm capture is off. Search for **Juniper Meridian** and reopen the same screenshot.
 6. Choose **Delete capture** and confirm. The result should disappear. Check the `captures` folder under the path shown in Preferences. If several frames were saved, each is a separate capture. Delete the others or use **Delete all history** in a disposable archive.
-7. Separately exercise picker cancellation, **Pause**, **Resume capture**, and the source window closing. Pause releases the source. Resume requires a fresh selection. Test display capture with only synthetic content visible to verify how the installed Windows/WebView2 versions handle Chronos window exclusion.
+7. Separately exercise picker cancellation, **Pause**, **Resume capture**, and the source window closing. Pause disables sampling and retains the authorized source. Resume continues with one click. Change source opens the picker. Stop or source loss ends authorization. Test display capture with only synthetic content visible to verify how the installed Windows/WebView2 versions handle Chronos window exclusion.
 
 ### Take a screenshot of Chronos on Windows
 
@@ -104,7 +104,7 @@ Semantic ranking scans normalized SQLite vectors for captures satisfying the dat
 
 ## Privacy and deletion
 
-- The source picker grants access for the current session. Pause and stop release the video tracks immediately. A generation counter discards a late picker result or a frame still being encoded. A frame already handed to the OCR worker may complete.
+- The source picker grants access for the current session. Pause disables the track and cancels sampling. Stop releases the tracks immediately. A generation counter discards a late picker result or a frame still being encoded. A frame already handed to the OCR worker may complete.
 - Before a session, users must acknowledge that passwords, private conversations, other people's activity and sensitive information should be kept out of the selected source.
 - Chronos sets display affinity only on its own main window. By default Windows receives WDA_EXCLUDEFROMCAPTURE. The stopped screenshot preference requests WDA_NONE. Before the source picker opens, Chronos requests exclusion and checks it with GetWindowDisplayAffinity. Failure blocks capture. The exclusion stays in effect during selection, recording and pause. After stop or picker cancellation the stopped preference applies again. Capture respects what the OS and sharing runtime make available. Protected content may appear blank.
 - Preferences shows the actual local data directory, typically `%LOCALAPPDATA%\dev.chronos.memory`. It contains `archive.sqlite3`, an archive lock, and UUID-named PNG or WebP images under `captures\`. The text index, versioned embedding rows and thumbnails live in SQLite. The local WebView preference stores the interval.
@@ -117,7 +117,7 @@ Semantic ranking scans normalized SQLite vectors for captures satisfying the dat
 | Check | Observed result |
 | --- | --- |
 | TypeScript and Vite production build | Passed |
-| TypeScript behavior tests | 7 passed. Covered source labels and safe text highlights. Covered explicit start, pause releasing the stream, stop during source selection or encoding, picker denial and OCR failure. |
+| TypeScript behavior tests | 10 passed. Covered source labels and safe text highlights. Covered explicit start, pause retaining the stream, stop during source selection or encoding, picker denial and OCR failure. |
 | Rust integration tests with Tesseract 5.5.0, bundled SQLite and real MiniLM | 11 passed, including lossless encoding, source-scoped deduplication and WebP deletion/restart cleanup. Covered a populated Milestone 1 migration, vector deletion during indexing, missing-model fallback, asynchronous backfill, new capture indexing and vocabulary-independent retrieval. Covered actual OCR, snippet retrieval, BM25 ordering, quoted input, date boundaries, pagination, reopened storage, original image bytes, individual deletion, all-history deletion, orphan cleanup and archive locking. |
 | Chromium workflow on Linux | Passed. Launched the production UI, acknowledged consent, automatically selected a named synthetic browser tab, captured it through a real media track, ran OCR, stopped, switched between all three modes, retrieved a paraphrase with real embeddings, checked highlights, opened the full image, restarted the browser, searched again and deleted the result and PNG. |
 | Windows x64 release build | Cross-compiled successfully. Inspected the PE executable, WebView2 loader dependency and embedded frontend asset names. |

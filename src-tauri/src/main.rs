@@ -141,8 +141,13 @@ async fn erase(state: State<'_, AppState>, id: Option<String>) -> Reply<()> {
 }
 
 #[tauri::command]
-fn set_window_protection(window: tauri::WebviewWindow, exclude: bool) -> Reply<()> {
-    apply_window_protection(&window, exclude)
+fn set_window_protection(window: tauri::WebviewWindow, exclude: bool) -> Reply<Option<String>> {
+    apply_window_protection(&window, exclude)?;
+    // Chromium can expose the decimal HWND in a window:<id>:<flags> label.
+    #[cfg(windows)]
+    return Ok(Some((window.hwnd().map_err(|e| e.to_string())?.0 as usize).to_string()));
+    #[cfg(not(windows))]
+    Ok(None)
 }
 
 #[cfg(windows)]

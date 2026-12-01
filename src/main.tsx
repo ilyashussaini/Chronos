@@ -155,6 +155,7 @@ function App() {
     "pending" | "confirmed" | "failed"
   >("pending");
   const [protectionError, setProtectionError] = useState("");
+  const ownWindow = useRef<string | null>(null);
   const protectionQueue = useRef(Promise.resolve());
   const [total, setTotal] = useState(0),
     [refresh, setRefresh] = useState(0),
@@ -205,7 +206,7 @@ function App() {
     // Serialize changes so a slow idle request cannot clear an armed window.
     const apply = protectionQueue.current.then(async () => {
       if (!current) return;
-      await invoke("set_window_protection", {
+      ownWindow.current = await invoke<string | null>("set_window_protection", {
         exclude: sessionProtected || !allowScreenshots,
       });
       if (current) setProtection("confirmed");
@@ -246,7 +247,7 @@ function App() {
   const [session] = useState(
     () =>
       new Session({
-        pick,
+        pick: (ended) => pick(ended, ownWindow.current),
         save: async (frame) => {
           await invoke("store", {
             ...frame,
@@ -407,7 +408,7 @@ function App() {
   const startButton = (
     <button
       className="primary"
-      onClick={prepare}
+      onClick={status === "paused" ? () => session.resume() : prepare}
       disabled={checking || deleting}
     >
       <Play size={15} fill="currentColor" />
@@ -469,10 +470,16 @@ function App() {
             </span>
             {(status === "idle" || status === "paused") && startButton}
             {status === "recording" && (
-              <button onClick={() => session.release("paused")}>
+              <button onClick={() => session.pause()}>
                 <Pause size={15} />
                 Pause
               </button>
+            )}
+            {(status === "paused" || status === "recording") && (
+              <button onClick={() => {
+                setError("");
+                void session.start(intervalSec * 1000);
+              }}>Change source</button>
             )}
             {status !== "idle" && (
               <button onClick={() => session.release()}>
