@@ -1,3 +1,4 @@
+pub mod capture;
 pub mod indexer;
 pub mod semantic;
 use anyhow::{bail, Context, Result};
@@ -49,6 +50,9 @@ impl Archive {
               model TEXT NOT NULL, vector BLOB NOT NULL);
             CREATE TRIGGER IF NOT EXISTS remove_embedding AFTER DELETE ON capture BEGIN
               DELETE FROM embedding WHERE capture_id=old.id; END;
+            CREATE TABLE IF NOT EXISTS capture_stats (key INTEGER PRIMARY KEY CHECK(key=1), attempted INTEGER NOT NULL, saved INTEGER NOT NULL, skipped INTEGER NOT NULL);
+            INSERT OR IGNORE INTO capture_stats VALUES(1,0,0,0);
+            CREATE TRIGGER IF NOT EXISTS count_saved AFTER INSERT ON capture BEGIN UPDATE capture_stats SET saved=saved+1; END;
             CREATE INDEX IF NOT EXISTS by_time ON capture(stamp DESC);
             CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(body,source,content=capture,content_rowid=rowid);
             CREATE TRIGGER IF NOT EXISTS add_words AFTER INSERT ON capture BEGIN
@@ -74,7 +78,7 @@ impl Archive {
             .collect::<rusqlite::Result<HashSet<String>>>()?;
         for entry in fs::read_dir(&self.images)? {
             let p = entry?.path();
-            if p.extension().and_then(|s| s.to_str()) == Some("png")
+            if matches!(p.extension().and_then(|s| s.to_str()), Some("png" | "webp"))
                 && p.file_stem()
                     .and_then(|s| s.to_str())
                     .and_then(|s| Uuid::parse_str(s).ok())
@@ -96,7 +100,12 @@ impl Archive {
         body: &str,
     ) -> Result<String> {
         let id = Uuid::new_v4().to_string();
-        let name = format!("{id}.png");
+        let ext = if png.starts_with(b"RIFF") {
+            "webp"
+        } else {
+            "png"
+        };
+        let name = format!("{id}.{ext}");
         let path = self.images.join(&name);
         let mut file = fs::OpenOptions::new()
             .create_new(true)
@@ -187,9 +196,41 @@ impl Archive {
         Ok(fs::read(self.images.join(path))?)
     }
 
-    pub fn delete(&mut self, id: Option<&str>) -> Result<()> {
+    pub fn attempt(&self) -> Result<()> {
         self.db
-            .execute("DELETE FROM capture WHERE ?1 IS NULL OR id=?1", [id])?;
+            .execute("UPDATE capture_stats SET attempted=attempted+1", [])?;
+        Ok(())
+    }
+    pub fn skip(&self) -> Result<()> {
+        self.db
+            .execute("UPDATE capture_stats SET skipped=skipped+1", [])?;
+        Ok(())
+    }
+    pub fn storage_stats(&self) -> Result<(u64, u64, u64, u64)> {
+        let (attempted, saved, skipped) = self.db.query_row(
+            "SELECT attempted,saved,skipped FROM capture_stats",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        let mut bytes = self
+            .images
+            .parent()
+            .unwrap()
+            .join("archive.sqlite3")
+            .metadata()?
+            .len();
+        for file in fs::read_dir(&self.images)? {
+            bytes += file?.metadata()?.len();
+        }
+        Ok((attempted, saved, skipped, bytes))
+    }
+    pub fn delete(&mut self, id: Option<&str>) -> Result<()> {
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM capture WHERE ?1 IS NULL OR id=?1", [id])?;
+        if id.is_none() {
+            tx.execute("UPDATE capture_stats SET attempted=0,saved=0,skipped=0", [])?;
+        }
+        tx.commit()?;
         self.cleanup().context(
             "Index updated. Could not remove all image files. Retry deletion or reopen Chronos",
         )?;

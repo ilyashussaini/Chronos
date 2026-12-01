@@ -34,6 +34,7 @@ export async function pick(ended: () => void): Promise<Feed> {
   const video = document.createElement("video");
   video.muted = true;
   const track = stream.getVideoTracks()[0];
+  const streamId = crypto.randomUUID();
   const source = sourceName(track.label, track.getSettings().displaySurface);
   const close = () => {
     stream.getTracks().forEach((t) => t.stop());
@@ -75,6 +76,7 @@ export async function pick(ended: () => void): Promise<Feed> {
         png,
         thumb: thumbnail,
         stamp,
+        streamId,
         source,
       };
     },

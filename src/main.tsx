@@ -90,7 +90,12 @@ function Picture({ id, small = false }: { id: string; small?: boolean }) {
   }, [id, small]);
   return data ? (
     <img
-      src={"data:image/" + (small ? "jpeg" : "png") + ";base64," + data}
+      src={
+        "data:image/" +
+        (small ? "jpeg" : data.startsWith("UklGR") ? "webp" : "png") +
+        ";base64," +
+        data
+      }
       alt={small ? "Capture thumbnail" : "Original captured screen"}
     />
   ) : (
@@ -241,13 +246,32 @@ function App() {
     const n = Number(localStorage.getItem("interval"));
     return [15, 30, 60, 120].includes(n) ? n : 30;
   });
+  const [sensitivity, setSensitivity] = useState(
+    localStorage.getItem("dedup") || "1",
+  );
+  const [stats, setStats] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    if (desktop && view === "settings")
+      invoke<number[]>("storage_stats")
+        .then((v) => {
+          if (live) setStats(v);
+        })
+        .catch((e) => setError(err(e)));
+    return () => {
+      live = false;
+    };
+  }, [refresh, view]);
   const searchBox = useRef<HTMLInputElement>(null);
   const [session] = useState(
     () =>
       new Session({
         pick,
         save: async (frame) => {
-          await invoke("store", { ...frame });
+          await invoke("store", {
+            ...frame,
+            tolerance: Number(localStorage.getItem("dedup") || 1),
+          });
           setRefresh((r) => r + 1);
         },
         status: setStatus,
@@ -770,6 +794,28 @@ function App() {
                 <HardDrive />
                 <div>
                   <h2>Local archive</h2>
+                  <label>
+                    Duplicate sensitivity{" "}
+                    <select
+                      value={sensitivity}
+                      onChange={(e) => {
+                        setSensitivity(e.target.value);
+                        localStorage.setItem("dedup", e.target.value);
+                      }}
+                    >
+                      <option value="0">Exact pixels only</option>
+                      <option value="1">Conservative</option>
+                      <option value="4">Allow slight color changes</option>
+                    </select>
+                  </label>
+                  {stats.length > 0 && (
+                    <p>
+                      {total} captures · {(stats[3] / 1048576).toFixed(1)} MiB
+                      <br />
+                      Since upgrade or history reset: {stats[0]} attempted ·{" "}
+                      {stats[1]} saved · {stats[2]} duplicates avoided
+                    </p>
+                  )}
                   <p>
                     Screenshots, thumbnails and the search database are stored
                     here.
@@ -841,7 +887,7 @@ function App() {
             <span className={"dot " + (busy ? "working" : "")} />
             {busy ? "Indexing a capture" : "Local workspace"}
           </span>
-          <span>Chronos / v0.2</span>
+          <span>Chronos / v0.3</span>
         </footer>
       </main>
       {dialog === "consent" && (

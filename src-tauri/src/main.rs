@@ -11,6 +11,7 @@ use tauri::{Manager, State};
 struct AppState {
     archive: Arc<Mutex<Archive>>,
     path: String,
+    previous: Arc<Mutex<Option<(String, String)>>>,
     indexer: Indexer,
 }
 type Reply<T> = Result<T, String>;
@@ -48,18 +49,47 @@ async fn store(
     thumb: String,
     stamp: i64,
     source: String,
+    stream_id: String,
+    tolerance: u8,
 ) -> Reply<String> {
+    let previous = state.previous.clone();
     let indexer = state.indexer.clone();
     let archive = state.archive.clone();
     worker(move || {
-        let decode = |s: String| STANDARD.decode(s).map_err(|e| e.to_string());
-        let png = decode(png)?;
-        let thumb = decode(thumb)?;
+        let from_base64 = |s: String| STANDARD.decode(s).map_err(|e| e.to_string());
+        let png = from_base64(png)?;
+        let thumb = from_base64(thumb)?;
+        let mut last = previous.lock().map_err(|_| "Capture state unavailable")?;
+        let reference = {
+            let db = archive.lock().map_err(|_| "Archive unavailable")?;
+            db.attempt().map_err(|e| e.to_string())?;
+            last.as_ref()
+                .filter(|(session, _)| session == &stream_id)
+                .and_then(|(_, id)| db.image(id, false).ok())
+        };
+        use chronos_core::capture::{compress, decode, duplicate};
+        let pixels = decode(&png).map_err(|e| e.to_string())?;
+        if let Some(old) = reference {
+            if duplicate(
+                &decode(&old).map_err(|e| e.to_string())?,
+                &pixels,
+                tolerance,
+            ) {
+                archive
+                    .lock()
+                    .map_err(|_| "Archive unavailable")?
+                    .skip()
+                    .map_err(|e| e.to_string())?;
+                return Ok(String::new());
+            }
+        }
+        let stored = compress(&png, pixels).map_err(|e| e.to_string())?;
         let text = chronos_core::recognize(&png).map_err(|e| format!("{e:#}"))?;
         let mut db = archive.lock().map_err(|_| "Archive is unavailable")?;
         let id = db
-            .save(&png, &thumb, stamp, &source, &text)
+            .save(&stored, &thumb, stamp, &source, &text)
             .map_err(|e| e.to_string())?;
+        *last = Some((stream_id, id.clone()));
         indexer.notify();
         Ok(id)
     })
@@ -94,6 +124,10 @@ async fn search(
 async fn index_status(state: State<'_, AppState>) -> Reply<IndexStatus> {
     let indexer = state.indexer.clone();
     access(state, move |db| indexer.status(db)).await
+}
+#[tauri::command]
+async fn storage_stats(state: State<'_, AppState>) -> Reply<(u64, u64, u64, u64)> {
+    access(state, |db| db.storage_stats()).await
 }
 #[tauri::command]
 async fn count(state: State<'_, AppState>) -> Reply<u64> {
@@ -158,12 +192,12 @@ fn main() {
             let archive=Arc::new(Mutex::new(archive));
             let indexer=Indexer::start(archive.clone(),app.path().resource_dir()?.join("semantic"));
             app.manage(AppState {
-                indexer, archive,
+                indexer, archive, previous:Default::default(),
                 path: path.display().to_string(),
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![index_status, location, set_window_protection, ready, store, search, count, image, erase])
+        .invoke_handler(tauri::generate_handler![storage_stats,index_status, location, set_window_protection, ready, store, search, count, image, erase])
         .run(tauri::generate_context!())
         .expect("Could not start Chronos. Check the archive directory and close any other Chronos instance.");
 }

@@ -53,7 +53,7 @@ impl Indexer {
                             .unwrap()
                             .as_mut()
                             .unwrap()
-                            .encode(&text)?;
+                            .encode_document(&text)?;
                         archive.lock().unwrap().put_embedding(&id, &vector)?;
                     } else {
                         if events.recv().is_err() {

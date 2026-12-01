@@ -1,5 +1,6 @@
 export type Status = "idle" | "selecting" | "recording" | "paused";
 export interface Frame {
+  streamId: string;
   png: string;
   thumb: string;
   stamp: number;

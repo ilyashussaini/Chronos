@@ -26,6 +26,7 @@ fn main() -> Result<()> {
             check_ocr()?;
             Value::Null
         }
+        Some("storage_stats") => json!(archive.storage_stats()?),
         Some("count") => json!(archive.count()?),
         Some("store") => {
             let png = STANDARD.decode(arg("png")?)?;
@@ -44,7 +45,7 @@ fn main() -> Result<()> {
                 if archive.next_embedding()?.is_some() {
                     let mut model = Encoder::open(path)?;
                     while let Some((id, text)) = archive.next_embedding()? {
-                        archive.put_embedding(&id, &model.encode(&text)?)?;
+                        archive.put_embedding(&id, &model.encode_document(&text)?)?;
                     }
                 }
             }
