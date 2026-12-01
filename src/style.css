@@ -503,3 +503,63 @@ dialog::backdrop {
 .date label:focus-within {
   outline-offset: 2px;
 }
+.searchTools {
+  justify-content: flex-start;
+  margin: 7px 0 16px;
+  gap: 16px;
+}
+.searchTools > [role="status"] {
+  margin-left: auto;
+}
+.indexError {
+  margin-bottom: 10px;
+}
+.headline {
+  margin-bottom: 14px;
+}
+.viewerTop > div {
+  flex: 1;
+}
+.viewerBottom > div {
+  align-items: center;
+}
+.viewerBottom > button {
+  background: transparent;
+  color: var(--dim);
+}
+.stats {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 3px 32px;
+  font-size: 14px;
+}
+.stats dt {
+  color: var(--dim);
+}
+.stats dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pref label:has(input[type="checkbox"]) {
+  display: block;
+  padding: 10px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.pref > div {
+  min-width: 0;
+}
+@media (max-height: 650px) {
+  .content {
+    padding-top: 16px;
+  }
+  .headline h1 {
+    font-size: 27px;
+  }
+  .searchTools {
+    margin-bottom: 8px;
+  }
+  .pref {
+    padding: 14px 0;
+  }
+}

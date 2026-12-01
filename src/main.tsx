@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { Session, type Status } from "./session";
 import { pick } from "./media";
-import { sourceName, highlightParts } from "./search";
+import { captureText, sourceName, highlightParts } from "./search";
 import "./style.css";
 
 type Mode = "keyword" | "semantic" | "hybrid";
@@ -49,6 +49,7 @@ type Hit = {
   stamp: number;
   source: string;
   snippet: string;
+  preview: string;
   cosine?: number | null;
 };
 type Dialog = "consent" | "history" | "capture" | null;
@@ -129,12 +130,14 @@ function Modal({
         close();
       }}
     >
-      <div className="dialogHead">
-        <span>{label}</span>
-        <button className="icon" aria-label="Close dialog" onClick={close}>
-          <X size={18} />
-        </button>
-      </div>
+      {!wide && (
+        <div className="dialogHead">
+          <span>{label}</span>
+          <button className="icon" aria-label="Close dialog" onClick={close}>
+            <X size={18} />
+          </button>
+        </div>
+      )}
       {children}
     </dialog>
   );
@@ -374,6 +377,17 @@ function App() {
       setDeleting(false);
     }
   };
+  const closeViewer = () => {
+    const target = selected?.id;
+    setSelected(null);
+    requestAnimationFrame(() =>
+      (
+        Array.from(
+          document.querySelectorAll<HTMLButtonElement>("button.result"),
+        ).find((b) => b.dataset.id === target) ?? searchBox.current
+      )?.focus(),
+    );
+  };
   const open = (hit: Hit) => {
     setZoom(false);
     setSelected(hit);
@@ -544,24 +558,52 @@ function App() {
                     </option>
                   </select>
                 </label>
+                <div className="date">
+                  <CalendarDays size={15} />
+                  <label>
+                    {date || "All dates"}
+                    <input
+                      aria-label="Filter by date"
+                      type="date"
+                      value={date}
+                      onChange={(e) => {
+                        setPage(0);
+                        setDate(e.target.value);
+                      }}
+                    />
+                  </label>
+                  {date && (
+                    <button
+                      aria-label="Clear date"
+                      className="icon"
+                      onClick={() => {
+                        setPage(0);
+                        setDate("");
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>{" "}
                 <span role="status">
                   {!desktop
                     ? "Open the desktop app to search"
                     : index?.error
-                      ? "Keyword available · Semantic index unavailable"
+                      ? "Using keyword search"
                       : !index?.ready
                         ? "Loading local search model…"
                         : index.indexed < index.total
                           ? `Indexing text · ${index.indexed} of ${index.total}`
                           : index.total === 0
                             ? "Model ready · Waiting for text"
-                            : `Local index ready · ${index.indexed} indexed`}
+                            : ""}
                 </span>
               </div>
               {index?.error && (
-                <p className="indexError">
+                <details className="indexError">
+                  <summary>Semantic search details</summary>
                   {index.error} Check the semantic folder and restart Chronos.
-                </p>
+                </details>
               )}
               <section className="timeline">
                 <div className="sectionHead">
@@ -569,33 +611,6 @@ function App() {
                     <h2>
                       {query.trim() ? "Search results" : "Activity timeline"}
                     </h2>
-                  </div>
-                  <div className="date">
-                    <CalendarDays size={15} />
-                    <label>
-                      {date || "All dates"}
-                      <input
-                        aria-label="Filter by date"
-                        type="date"
-                        value={date}
-                        onChange={(e) => {
-                          setPage(0);
-                          setDate(e.target.value);
-                        }}
-                      />
-                    </label>
-                    {date && (
-                      <button
-                        aria-label="Clear date"
-                        className="icon"
-                        onClick={() => {
-                          setPage(0);
-                          setDate("");
-                        }}
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
                   </div>
                 </div>
                 {loading ? (
@@ -613,48 +628,49 @@ function App() {
                   </div>
                 ) : visible.length ? (
                   <div className={query.trim() ? "results matches" : "results"}>
-                    {visible.map((r, i) => (
-                      <React.Fragment key={r.id}>
-                        {!query.trim() &&
-                          (i === 0 ||
-                            day(visible[i - 1].stamp) !== day(r.stamp)) && (
-                            <h3 className="day">{day(r.stamp)}</h3>
-                          )}
-                        <button className="result" onClick={() => open(r)}>
-                          <div className="thumb">
-                            <Picture id={r.id} small />
-                          </div>
-                          <div className="hit">
-                            <strong>
-                              {highlighted(sourceName(r.source), query)}
-                            </strong>
-                            <small>
-                              {query.trim() ? day(r.stamp) + " · " : ""}
-                              {fmt(r.stamp)}
-                              {r.cosine != null && (
-                                <span
-                                  title={`Cosine similarity: ${r.cosine.toFixed(2)}`}
-                                >
-                                  {" "}
-                                  · Related match
-                                </span>
+                    {visible.map((r, i) => {
+                      const text = captureText(r, query);
+                      return (
+                        <React.Fragment key={r.id}>
+                          {!query.trim() &&
+                            (i === 0 ||
+                              day(visible[i - 1].stamp) !== day(r.stamp)) && (
+                              <h3 className="day">{day(r.stamp)}</h3>
+                            )}
+                          <button
+                            className="result"
+                            data-id={r.id}
+                            onClick={() => open(r)}
+                          >
+                            <div className="thumb">
+                              <Picture id={r.id} small />
+                            </div>
+                            <div className="hit">
+                              <strong>{highlighted(text.title, query)}</strong>
+                              <small>
+                                {text.source !== text.title
+                                  ? text.source + " · "
+                                  : ""}
+                                {query.trim() ? day(r.stamp) + " · " : ""}
+                                {fmt(r.stamp)}
+                                {r.cosine != null && (
+                                  <span
+                                    title={`Cosine similarity: ${r.cosine.toFixed(2)}`}
+                                  >
+                                    {" "}
+                                    · Related match
+                                  </span>
+                                )}
+                              </small>
+                              {text.excerpt && (
+                                <p>{highlighted(text.excerpt, query)}</p>
                               )}
-                            </small>
-                            <p>
-                              {r.snippet
-                                ? highlighted(
-                                    r.snippet
-                                      .replace(/(?:^|\s)(?:[|¦]\s*){2,}/g, " ")
-                                      .trim() || r.snippet,
-                                    query,
-                                  )
-                                : "No readable text in this capture."}
-                            </p>
-                          </div>
-                          <ChevronRight size={18} />
-                        </button>
-                      </React.Fragment>
-                    ))}
+                            </div>
+                            <ChevronRight size={18} />
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="empty">
@@ -725,12 +741,14 @@ function App() {
               <section className="pref">
                 <Clock3 />
                 <div>
-                  <h2>Capture interval</h2>
+                  <h2>Capture</h2>
+                  <label htmlFor="interval">Screenshot interval</label>
                   <p>
                     Allow at least this much time between indexed screenshots.
                     Set before starting a session.
                   </p>
                   <select
+                    id="interval"
                     aria-label="Capture interval"
                     value={intervalSec}
                     disabled={status === "recording" || status === "selecting"}
@@ -751,7 +769,7 @@ function App() {
               <section className="pref">
                 <HardDrive />
                 <div>
-                  <h2>Local archive</h2>
+                  <h2>Storage</h2>
                   <label>
                     Duplicate sensitivity{" "}
                     <select
@@ -767,12 +785,21 @@ function App() {
                     </select>
                   </label>
                   {stats.length > 0 && (
-                    <p>
-                      {total} captures · {(stats[3] / 1048576).toFixed(1)} MiB
-                      <br />
-                      Since upgrade or history reset: {stats[0]} attempted ·{" "}
-                      {stats[1]} saved · {stats[2]} duplicates avoided
-                    </p>
+                    <dl className="stats">
+                      {Object.entries({
+                        Captures: total,
+                        "Archive size":
+                          (stats[3] / 1048576).toFixed(1) + " MiB",
+                        "Attempts since reset": stats[0],
+                        "Saved since reset": stats[1],
+                        "Duplicates avoided": stats[2],
+                      }).map(([k, v]) => (
+                        <React.Fragment key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </React.Fragment>
+                      ))}
+                    </dl>
                   )}
                   <p>
                     Screenshots, thumbnails and the search database are stored
@@ -786,7 +813,7 @@ function App() {
               <section className="pref">
                 <ShieldCheck />
                 <div>
-                  <h2>Window screenshots</h2>
+                  <h2>Privacy</h2>
                   <p>
                     Allow Snipping Tool and other screen-sharing tools to see
                     the Chronos window, including any history on screen. Capture
@@ -824,7 +851,7 @@ function App() {
               <section className="pref">
                 <Trash2 />
                 <div>
-                  <h2>Delete history</h2>
+                  <h3>Delete history</h3>
                   <p>
                     Stop capture and permanently remove all saved screenshots,
                     thumbnails and search entries.
@@ -887,17 +914,25 @@ function App() {
         </Modal>
       )}
       {selected && !dialog && (
-        <Modal wide label="Capture viewer" close={() => setSelected(null)}>
+        <Modal wide label="Capture viewer" close={closeViewer}>
           <div className="viewerTop">
             <div>
-              <h2>{sourceName(selected.source)}</h2>
+              <h2>{captureText(selected, query).title}</h2>
               <small>
-                {day(selected.stamp)} · {fmt(selected.stamp)}
+                {sourceName(selected.source)} · {day(selected.stamp)} ·{" "}
+                {fmt(selected.stamp)}
               </small>
             </div>
             <button onClick={() => setZoom(!zoom)}>
               <ZoomIn size={16} />
               {zoom ? "Fit image" : "Actual size"}
+            </button>
+            <button
+              className="icon"
+              aria-label="Close dialog"
+              onClick={closeViewer}
+            >
+              <X />
             </button>
           </div>
           <div className={"viewer " + (zoom ? "zoom" : "")}>
@@ -909,13 +944,16 @@ function App() {
               Delete capture
             </button>
             <div>
+              <small>
+                {idx + 1} of {visible.length} on this page
+              </small>
               <button
                 className="icon"
                 aria-label="Previous capture"
                 disabled={idx <= 0}
                 onClick={() => open(visible[idx - 1])}
               >
-                <ChevronLeft />
+                <ChevronLeft /> Previous
               </button>
               <button
                 className="icon"
@@ -923,7 +961,7 @@ function App() {
                 disabled={idx < 0 || idx === visible.length - 1}
                 onClick={() => open(visible[idx + 1])}
               >
-                <ChevronRight />
+                Next <ChevronRight />
               </button>
             </div>
           </div>

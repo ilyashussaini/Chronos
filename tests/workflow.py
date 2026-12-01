@@ -165,6 +165,8 @@ def run():
                 app.screenshot(path=folder/"viewer.png")
             app.get_by_role("button", name="Actual size").click()
             expect(app.locator(".viewer.zoom")).to_be_visible()
+            app.keyboard.press("Escape")
+            expect(result).to_be_focused()
             browser.close()
 
             browser, app, affinity = launch()

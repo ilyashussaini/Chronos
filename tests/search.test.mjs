@@ -21,3 +21,25 @@ test("snippets highlight literal Unicode words and preserve surrounding OCR", ()
     "",
   ]);
 });
+
+test("recognition uses captured text and omits toolbar and count lines", async () => {
+  const { captureText } = await import("../src/search.ts");
+  const hit = {
+    source: "Selected tab",
+    preview: "File Edit View\n83 characters\nObservatory field notes",
+    snippet: "File Edit View\nThe telescope is ready.\nSurvey records follow.",
+  };
+  assert.deepEqual(captureText(hit, "telescope"), {
+    title: "Observatory field notes",
+    source: "Selected tab",
+    excerpt: "The telescope is ready.",
+  });
+  assert.equal(
+    captureText({ ...hit, source: "Notes – Notepad" }, "").title,
+    "Notes – Notepad",
+  );
+  assert.equal(
+    captureText({ ...hit, preview: "", snippet: "83 characters" }, "").excerpt,
+    "",
+  );
+});
