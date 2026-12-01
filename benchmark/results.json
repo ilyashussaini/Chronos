@@ -1,0 +1,678 @@
+{
+  "documents": 30,
+  "embedding": {
+    "median_ms": 2.0122165,
+    "p95_ms": 2.668387
+  },
+  "embedding_total_ms": 62.242255,
+  "init_ms": 100.87777200000001,
+  "model_bytes": 22972370,
+  "peak_rss_kib": 76956,
+  "results": [
+    {
+      "latency": {
+        "median_ms": 0.0634555,
+        "p95_ms": 0.10613
+      },
+      "mode": "keyword",
+      "quality": {
+        "all": {
+          "mrr": 0.5,
+          "recall5": 0.5
+        },
+        "concept": {
+          "mrr": 0.0,
+          "recall5": 0.0
+        },
+        "literal": {
+          "mrr": 1.0,
+          "recall5": 1.0
+        }
+      },
+      "queries": [
+        {
+          "kind": "literal",
+          "query": "Copperline 72",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "train"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Birch Ticket",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "fines"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "home loan",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "bank"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Vault Echo",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "backup"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Moss Timer",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "irrigation"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "vegetable broth",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "soup"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "original payment card",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "refund"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "marigold telescope",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "star"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "quarterly",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "budget",
+            "meeting"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "recovery",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "password",
+            "restore"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "public transportation running behind schedule",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "getting my borrowed reading material back on time",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "salvaging documents after computer storage damage",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "keeping crops hydrated in hot weather",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "money back for a faulty product",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "watching the heavens after sunset",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "making a computer run longer away from a wall outlet",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "how to mend a puncture on my two wheeler",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "cooking a legume stew",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        },
+        {
+          "kind": "concept",
+          "query": "reschedule a group discussion",
+          "recall5": 0.0,
+          "rr": 0.0,
+          "top5": []
+        }
+      ]
+    },
+    {
+      "latency": {
+        "median_ms": 0.9022065,
+        "p95_ms": 5.618108
+      },
+      "mode": "semantic",
+      "quality": {
+        "all": {
+          "mrr": 0.975,
+          "recall5": 1.0
+        },
+        "concept": {
+          "mrr": 0.95,
+          "recall5": 1.0
+        },
+        "literal": {
+          "mrr": 1.0,
+          "recall5": 1.0
+        }
+      },
+      "queries": [
+        {
+          "kind": "literal",
+          "query": "Copperline 72",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "train",
+            "charge",
+            "return"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Birch Ticket",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "fines",
+            "return",
+            "seed",
+            "shipping"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "home loan",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "bank",
+            "return"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Vault Echo",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "backup"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Moss Timer",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "irrigation",
+            "oven",
+            "battery"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "vegetable broth",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "soup"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "original payment card",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "refund",
+            "return",
+            "bank",
+            "fines",
+            "bike"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "marigold telescope",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "star",
+            "moon"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "quarterly",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "budget",
+            "bank",
+            "meeting"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "recovery",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "restore",
+            "backup",
+            "password",
+            "return"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "public transportation running behind schedule",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "bus",
+            "shipping",
+            "train"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "getting my borrowed reading material back on time",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "loan",
+            "archive",
+            "reading",
+            "fines",
+            "restore"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "salvaging documents after computer storage damage",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "restore",
+            "backup",
+            "archive",
+            "refund",
+            "loan"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "keeping crops hydrated in hot weather",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "irrigation",
+            "garden"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "money back for a faulty product",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "refund",
+            "return",
+            "restore",
+            "bike"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "watching the heavens after sunset",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "moon",
+            "star",
+            "sleep",
+            "rain"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "making a computer run longer away from a wall outlet",
+          "recall5": 1.0,
+          "rr": 0.5,
+          "top5": [
+            "charge",
+            "battery"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "how to mend a puncture on my two wheeler",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "bike"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "cooking a legume stew",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "soup"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "reschedule a group discussion",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "meeting"
+          ]
+        }
+      ]
+    },
+    {
+      "latency": {
+        "median_ms": 1.0456830000000001,
+        "p95_ms": 1.55734
+      },
+      "mode": "hybrid",
+      "quality": {
+        "all": {
+          "mrr": 0.975,
+          "recall5": 1.0
+        },
+        "concept": {
+          "mrr": 0.95,
+          "recall5": 1.0
+        },
+        "literal": {
+          "mrr": 1.0,
+          "recall5": 1.0
+        }
+      },
+      "queries": [
+        {
+          "kind": "literal",
+          "query": "Copperline 72",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "train",
+            "charge",
+            "return"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Birch Ticket",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "fines",
+            "return",
+            "seed",
+            "shipping"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "home loan",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "bank",
+            "return"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Vault Echo",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "backup"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "Moss Timer",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "irrigation",
+            "oven",
+            "battery"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "vegetable broth",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "soup"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "original payment card",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "refund",
+            "return",
+            "bank",
+            "fines",
+            "bike"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "marigold telescope",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "star",
+            "moon"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "quarterly",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "budget",
+            "meeting",
+            "bank"
+          ]
+        },
+        {
+          "kind": "literal",
+          "query": "recovery",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "restore",
+            "password",
+            "backup",
+            "return"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "public transportation running behind schedule",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "bus",
+            "shipping",
+            "train"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "getting my borrowed reading material back on time",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "loan",
+            "archive",
+            "reading",
+            "fines",
+            "restore"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "salvaging documents after computer storage damage",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "restore",
+            "backup",
+            "archive",
+            "refund",
+            "loan"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "keeping crops hydrated in hot weather",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "irrigation",
+            "garden"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "money back for a faulty product",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "refund",
+            "return",
+            "restore",
+            "bike"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "watching the heavens after sunset",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "moon",
+            "star",
+            "sleep",
+            "rain"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "making a computer run longer away from a wall outlet",
+          "recall5": 1.0,
+          "rr": 0.5,
+          "top5": [
+            "charge",
+            "battery"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "how to mend a puncture on my two wheeler",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "bike"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "cooking a legume stew",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "soup"
+          ]
+        },
+        {
+          "kind": "concept",
+          "query": "reschedule a group discussion",
+          "recall5": 1.0,
+          "rr": 1.0,
+          "top5": [
+            "meeting"
+          ]
+        }
+      ]
+    }
+  ],
+  "rss_after_search_kib": 70820,
+  "rss_before_model_kib": 5256
+}
