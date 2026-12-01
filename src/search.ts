@@ -39,7 +39,7 @@ function readableLines(text: string) {
     );
 }
 export function captureText(
-  hit: { source: string; preview: string; snippet: string },
+  hit: { source: string; preview: string; snippet: string; cosine?: number | null },
   query: string,
 ) {
   const source = sourceName(hit.source);
@@ -58,7 +58,18 @@ export function captureText(
   const candidates = readableLines(hit.snippet).filter((s) => s !== title);
   const score = (s: string) =>
     terms.reduce((n, t) => n + Number(s.toLowerCase().includes(t)), 0);
-  const excerpt = candidates.sort((a, b) => score(b) - score(a))[0] || "";
+  // A conceptual match can have zero literal overlap. In that case the
+  // first sentence wins a tie, so reject OCR debris before scoring.
+  const readableExcerpt = (s: string) => {
+    const words = s.match(/[\p{L}\p{N}]+/gu) || [];
+    return words.some((word) => word.length >= 3) &&
+      words.join("").length >= 5 &&
+      words.join("").length >= s.replace(/\s/g, "").length / 2;
+  };
+  const semantic = hit.cosine != null;
+  const eligible = semantic ? candidates.filter(readableExcerpt) : candidates;
+  const excerpt = eligible.sort((a, b) => score(b) - score(a))[0] ||
+    (semantic && lines.find((line) => line !== title && readableExcerpt(line))) || "";
   return {
     title,
     source,

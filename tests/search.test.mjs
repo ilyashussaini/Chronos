@@ -43,3 +43,15 @@ test("recognition uses captured text and omits toolbar and count lines", async (
     "",
   );
 });
+
+test("semantic excerpts prefer readable winning text even with no query words in common", async () => {
+  const { captureText } = await import("../src/search.ts");
+  const query = "battery-powered transportation";
+  const body = "Electric vehicles use rechargeable cells to drive their motors.";
+  const preview = "File Edit View\n> fs] x .\nWorkshop notes\nRoute planners schedule overnight charging.";
+  const hit = { source: "Workshop notes", preview, cosine: 0.52, snippet: "> fs] x . " + body };
+  assert.equal(captureText(hit, query).excerpt, body);
+  assert.equal(captureText({ ...hit, snippet: "> fs] x ." }, query).excerpt,
+    "Route planners schedule overnight charging.");
+  assert.equal(captureText({ ...hit, preview: "File Edit View\n83 characters", snippet: "> fs] x ." }, query).excerpt, "");
+});
