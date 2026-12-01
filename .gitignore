@@ -41,3 +41,5 @@ __pycache__/
 credentials.json
 credentials/
 secrets/
+
+src-tauri/semantic/

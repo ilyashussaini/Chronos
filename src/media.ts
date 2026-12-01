@@ -1,3 +1,4 @@
+import { sourceName } from "./search";
 import type { Feed } from "./session";
 
 async function encode(
@@ -33,17 +34,7 @@ export async function pick(ended: () => void): Promise<Feed> {
   const video = document.createElement("video");
   video.muted = true;
   const track = stream.getVideoTracks()[0];
-  const surface = track.getSettings().displaySurface;
-  const fallback =
-    surface === "monitor"
-      ? "Selected display"
-      : surface === "window"
-        ? "Selected window"
-        : surface === "browser"
-          ? "Selected tab"
-          : "Selected source";
-  const source =
-    track.label && !track.label.includes("://") ? track.label : fallback;
+  const source = sourceName(track.label, track.getSettings().displaySurface);
   const close = () => {
     stream.getTracks().forEach((t) => t.stop());
     video.pause();

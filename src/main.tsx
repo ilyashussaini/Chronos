@@ -28,9 +28,29 @@ import {
 } from "lucide-react";
 import { Session, type Status } from "./session";
 import { pick } from "./media";
+import { sourceName, highlightParts } from "./search";
 import "./style.css";
 
-type Hit = { id: string; stamp: number; source: string; snippet: string };
+type Mode = "keyword" | "semantic" | "hybrid";
+type IndexStatus = {
+  ready: boolean;
+  error: string | null;
+  indexed: number;
+  total: number;
+};
+function highlighted(text: string, query: string) {
+  return highlightParts(text, query).map((part, i) =>
+    i % 2 ? <mark key={i}>{part}</mark> : part,
+  );
+}
+
+type Hit = {
+  id: string;
+  stamp: number;
+  source: string;
+  snippet: string;
+  cosine?: number | null;
+};
 type Dialog = "consent" | "history" | "capture" | null;
 const desktop = isTauri();
 const pageSize = 24;
@@ -146,13 +166,44 @@ function App() {
     [allowScreenshots, setAllowScreenshots] = useState(
       () => localStorage.getItem("allowStoppedScreenshots") === "true",
     );
-  const [protection, setProtection] = useState<"pending" | "confirmed" | "failed">("pending");
+  const [protection, setProtection] = useState<
+    "pending" | "confirmed" | "failed"
+  >("pending");
   const [protectionError, setProtectionError] = useState("");
   const protectionQueue = useRef(Promise.resolve());
   const [total, setTotal] = useState(0),
     [refresh, setRefresh] = useState(0),
     [query, setQuery] = useState(""),
     [date, setDate] = useState("");
+  const [preferredMode, setPreferredMode] = useState<Mode>("hybrid");
+  const [index, setIndex] = useState<IndexStatus | null>(null);
+  const [searchError, setSearchError] = useState("");
+  const available = !!index?.ready && index.indexed > 0;
+  const mode = available ? preferredMode : "keyword";
+  const indexedVersion =
+    mode === "keyword" || !query.trim() ? 0 : index?.indexed;
+  useEffect(() => {
+    if (!desktop) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const state = await invoke<IndexStatus>("index_status");
+        if (!live) return;
+        setIndex(state);
+        if (!state.error && (!state.ready || state.indexed < state.total))
+          timer = setTimeout(poll, 1500);
+      } catch (e) {
+        if (live)
+          setIndex({ ready: false, error: err(e), indexed: 0, total: 0 });
+      }
+    };
+    void poll();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [refresh]);
   const [page, setPage] = useState(0),
     [rows, setRows] = useState<Hit[]>([]),
     [loading, setLoading] = useState(desktop);
@@ -169,7 +220,9 @@ function App() {
     // Serialize changes so a slow idle request cannot clear an armed window.
     const apply = protectionQueue.current.then(async () => {
       if (!current) return;
-      await invoke("set_window_protection", { exclude: sessionProtected || !allowScreenshots });
+      await invoke("set_window_protection", {
+        exclude: sessionProtected || !allowScreenshots,
+      });
       if (current) setProtection("confirmed");
     });
     protectionQueue.current = apply.catch((e) => {
@@ -178,7 +231,9 @@ function App() {
         setProtectionError(err(e));
       }
     });
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, [sessionProtected, allowScreenshots]);
   const [selected, setSelected] = useState<Hit | null>(null),
     [zoom, setZoom] = useState(false);
@@ -230,9 +285,11 @@ function App() {
     if (!desktop) return;
     let live = true;
     setLoading(true);
+    setSearchError("");
     const timer = setTimeout(() => {
       invoke<Hit[]>("search", {
         query,
+        mode,
         ...bounds(date),
         offset: page * pageSize,
       })
@@ -244,8 +301,15 @@ function App() {
         })
         .catch((e) => {
           if (live) {
-            setError(err(e));
+            setSearchError(err(e));
             setRows([]);
+            if (mode !== "keyword") {
+              void invoke<IndexStatus>("index_status")
+                .then((state) => {
+                  if (live) setIndex(state);
+                })
+                .catch(() => {});
+            }
           }
         })
         .finally(() => {
@@ -256,7 +320,7 @@ function App() {
       live = false;
       clearTimeout(timer);
     };
-  }, [query, date, page, refresh]);
+  }, [query, date, page, refresh, mode, indexedVersion]);
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (
@@ -434,7 +498,11 @@ function App() {
                 <input
                   ref={searchBox}
                   aria-label="Search your captures"
-                  placeholder="Search words from your screen…"
+                  placeholder={
+                    mode === "keyword"
+                      ? "Search words from your screen…"
+                      : "Search by words or describe what you remember…"
+                  }
                   value={query}
                   maxLength={500}
                   onChange={(e) => {
@@ -457,6 +525,45 @@ function App() {
                   <kbd>Ctrl K</kbd>
                 )}
               </div>
+              <div className="searchTools">
+                <label>
+                  Search mode{" "}
+                  <select
+                    aria-label="Search mode"
+                    value={mode}
+                    onChange={(e) => {
+                      setPreferredMode(e.target.value as Mode);
+                      setPage(0);
+                    }}
+                  >
+                    <option value="hybrid" disabled={!available}>
+                      Hybrid
+                    </option>
+                    <option value="keyword">Keyword</option>
+                    <option value="semantic" disabled={!available}>
+                      Semantic
+                    </option>
+                  </select>
+                </label>
+                <span role="status">
+                  {!desktop
+                    ? "Open the desktop app to search"
+                    : index?.error
+                      ? "Keyword available · Semantic index unavailable"
+                      : !index?.ready
+                        ? "Loading local search model…"
+                        : index.indexed < index.total
+                          ? `Indexing text · ${index.indexed} of ${index.total}`
+                          : index.total === 0
+                            ? "Model ready · Waiting for text"
+                            : `Local index ready · ${index.indexed} indexed`}
+                </span>
+              </div>
+              {index?.error && (
+                <p className="indexError">
+                  {index.error} Check the semantic folder and restart Chronos.
+                </p>
+              )}
               <section className="timeline">
                 <div className="sectionHead">
                   <div className="sectionTitle">
@@ -498,6 +605,14 @@ function App() {
                     <History />
                     Loading archive…
                   </div>
+                ) : searchError ? (
+                  <div className="empty" role="alert">
+                    <h3>Search could not finish</h3>
+                    <p>{searchError}</p>
+                    <button onClick={() => setRefresh((n) => n + 1)}>
+                      Retry search
+                    </button>
+                  </div>
                 ) : visible.length ? (
                   <div className="results">
                     {visible.map((r, i) => (
@@ -512,13 +627,23 @@ function App() {
                             <Picture id={r.id} small />
                           </div>
                           <div className="hit">
-                            <strong>{r.source}</strong>
+                            <strong>
+                              {highlighted(sourceName(r.source), query)}
+                            </strong>
                             <small>
                               {query.trim() ? day(r.stamp) + " · " : ""}
                               {fmt(r.stamp)}
+                              {r.cosine != null && (
+                                <span title="Cosine similarity between local text embeddings">
+                                  {" "}
+                                  · Cosine {r.cosine.toFixed(2)}
+                                </span>
+                              )}
                             </small>
                             <p>
-                              {r.snippet || "No readable text in this capture."}
+                              {r.snippet
+                                ? highlighted(r.snippet, query)
+                                : "No readable text in this capture."}
                             </p>
                           </div>
                           <ChevronRight size={18} />
@@ -538,7 +663,9 @@ function App() {
                     </h3>
                     <p>
                       {filtered
-                        ? "Try another keyword or clear your filters."
+                        ? mode === "keyword"
+                          ? "Try fewer keywords or clear your date filter."
+                          : "Try a different description or switch to Keyword for exact words."
                         : "Choose a window or display to start capturing. Its visible text becomes searchable here."}
                     </p>
                     {filtered ? (
@@ -656,18 +783,38 @@ function App() {
                 <ShieldCheck />
                 <div>
                   <h2>Window screenshots</h2>
-                  <p>Allow Snipping Tool and other screen-sharing tools to see the Chronos window, including any history on screen. Capture sessions keep the window excluded until stopped.</p>
+                  <p>
+                    Allow Snipping Tool and other screen-sharing tools to see
+                    the Chronos window, including any history on screen. Capture
+                    sessions keep the window excluded until stopped.
+                  </p>
                   <label>
-                    <input type="checkbox" checked={allowScreenshots} disabled={!desktop || sessionProtected}
+                    <input
+                      type="checkbox"
+                      checked={allowScreenshots}
+                      disabled={!desktop || sessionProtected}
                       onChange={(e) => {
                         const allow = e.target.checked;
-                        localStorage.setItem("allowStoppedScreenshots", String(allow));
+                        localStorage.setItem(
+                          "allowStoppedScreenshots",
+                          String(allow),
+                        );
                         setAllowScreenshots(allow);
-                      }} /> Allow screenshots of Chronos while capture is stopped
+                      }}
+                    />{" "}
+                    Allow screenshots of Chronos while capture is stopped
                   </label>
-                  {desktop && <p role="status">{protection === "failed" ? protectionError :
-                    protection === "pending" ? "Applying window setting…" :
-                    sessionProtected || !allowScreenshots ? "Chronos is excluded from screenshots." : "Chronos is visible in screenshots."}</p>}
+                  {desktop && (
+                    <p role="status">
+                      {protection === "failed"
+                        ? protectionError
+                        : protection === "pending"
+                          ? "Applying window setting…"
+                          : sessionProtected || !allowScreenshots
+                            ? "Chronos is excluded from screenshots."
+                            : "Chronos is visible in screenshots."}
+                    </p>
+                  )}
                 </div>
               </section>
               <section className="pref">
@@ -694,7 +841,7 @@ function App() {
             <span className={"dot " + (busy ? "working" : "")} />
             {busy ? "Indexing a capture" : "Local workspace"}
           </span>
-          <span>Chronos / v0.1</span>
+          <span>Chronos / v0.2</span>
         </footer>
       </main>
       {dialog === "consent" && (
@@ -707,7 +854,12 @@ function App() {
               {intervalSec} seconds while recording. Text in those images
               becomes searchable on this device.
             </p>
-            {protection === "failed" && <p role="alert">{protectionError} Capture is blocked. Close this dialog and try again.</p>}
+            {protection === "failed" && (
+              <p role="alert">
+                {protectionError} Capture is blocked. Close this dialog and try
+                again.
+              </p>
+            )}
             <label className="consent">
               <input
                 type="checkbox"
@@ -734,7 +886,7 @@ function App() {
         <Modal wide label="Capture viewer" close={() => setSelected(null)}>
           <div className="viewerTop">
             <div>
-              <h2>{selected.source}</h2>
+              <h2>{sourceName(selected.source)}</h2>
               <small>
                 {day(selected.stamp)} · {fmt(selected.stamp)}
               </small>

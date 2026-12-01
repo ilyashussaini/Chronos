@@ -1,12 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use base64::{engine::general_purpose::STANDARD, Engine};
-use chronos_core::{Archive, Hit};
+use chronos_core::{
+    indexer::{IndexStatus, Indexer},
+    semantic::Mode,
+    Archive, Hit,
+};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 
 struct AppState {
     archive: Arc<Mutex<Archive>>,
     path: String,
+    indexer: Indexer,
 }
 type Reply<T> = Result<T, String>;
 async fn worker<T: Send + 'static>(job: impl FnOnce() -> Reply<T> + Send + 'static) -> Reply<T> {
@@ -44,6 +49,7 @@ async fn store(
     stamp: i64,
     source: String,
 ) -> Reply<String> {
+    let indexer = state.indexer.clone();
     let archive = state.archive.clone();
     worker(move || {
         let decode = |s: String| STANDARD.decode(s).map_err(|e| e.to_string());
@@ -51,8 +57,11 @@ async fn store(
         let thumb = decode(thumb)?;
         let text = chronos_core::recognize(&png).map_err(|e| format!("{e:#}"))?;
         let mut db = archive.lock().map_err(|_| "Archive is unavailable")?;
-        db.save(&png, &thumb, stamp, &source, &text)
-            .map_err(|e| e.to_string())
+        let id = db
+            .save(&png, &thumb, stamp, &source, &text)
+            .map_err(|e| e.to_string())?;
+        indexer.notify();
+        Ok(id)
     })
     .await
 }
@@ -63,8 +72,28 @@ async fn search(
     start: Option<i64>,
     end: Option<i64>,
     offset: u32,
+    mode: Option<Mode>,
 ) -> Reply<Vec<Hit>> {
-    access(state, move |db| db.search(&query, start, end, offset)).await
+    let archive = state.archive.clone();
+    let indexer = state.indexer.clone();
+    worker(move || {
+        indexer
+            .search(
+                &archive,
+                &query,
+                mode.unwrap_or(Mode::Hybrid),
+                start,
+                end,
+                offset,
+            )
+            .map_err(|e| format!("{e:#}"))
+    })
+    .await
+}
+#[tauri::command]
+async fn index_status(state: State<'_, AppState>) -> Reply<IndexStatus> {
+    let indexer = state.indexer.clone();
+    access(state, move |db| indexer.status(db)).await
 }
 #[tauri::command]
 async fn count(state: State<'_, AppState>) -> Reply<u64> {
@@ -126,13 +155,15 @@ fn main() {
             let window = app.get_webview_window("main").expect("configured main window");
             // Start private before the webview loads its saved idle preference.
             let _ = apply_window_protection(&window, true);
+            let archive=Arc::new(Mutex::new(archive));
+            let indexer=Indexer::start(archive.clone(),app.path().resource_dir()?.join("semantic"));
             app.manage(AppState {
-                archive: Arc::new(Mutex::new(archive)),
+                indexer, archive,
                 path: path.display().to_string(),
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![location, set_window_protection, ready, store, search, count, image, erase])
+        .invoke_handler(tauri::generate_handler![index_status, location, set_window_protection, ready, store, search, count, image, erase])
         .run(tauri::generate_context!())
         .expect("Could not start Chronos. Check the archive directory and close any other Chronos instance.");
 }

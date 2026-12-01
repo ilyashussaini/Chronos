@@ -1,3 +1,5 @@
+pub mod indexer;
+pub mod semantic;
 use anyhow::{bail, Context, Result};
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -22,6 +24,7 @@ pub struct Hit {
     pub stamp: i64,
     pub source: String,
     pub snippet: String,
+    pub cosine: Option<f32>,
 }
 
 impl Archive {
@@ -37,10 +40,15 @@ impl Archive {
         fs2::FileExt::try_lock_exclusive(&lock)
             .context("The archive is in use by another Chronos process")?;
         let db = Connection::open(root.join("archive.sqlite3"))?;
-        db.execute_batch("PRAGMA secure_delete=ON;
+        db.execute_batch("PRAGMA secure_delete=ON; PRAGMA foreign_keys=ON;
             CREATE TABLE IF NOT EXISTS capture (
               id TEXT PRIMARY KEY, stamp INTEGER NOT NULL, source TEXT NOT NULL,
               body TEXT NOT NULL, path TEXT NOT NULL, thumb BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS embedding (
+              capture_id TEXT PRIMARY KEY REFERENCES capture(id) ON DELETE CASCADE,
+              model TEXT NOT NULL, vector BLOB NOT NULL);
+            CREATE TRIGGER IF NOT EXISTS remove_embedding AFTER DELETE ON capture BEGIN
+              DELETE FROM embedding WHERE capture_id=old.id; END;
             CREATE INDEX IF NOT EXISTS by_time ON capture(stamp DESC);
             CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(body,source,content=capture,content_rowid=rowid);
             CREATE TRIGGER IF NOT EXISTS add_words AFTER INSERT ON capture BEGIN
@@ -118,6 +126,17 @@ impl Archive {
         end: Option<i64>,
         offset: u32,
     ) -> Result<Vec<Hit>> {
+        self.keyword_page(query, start, end, offset, 25)
+    }
+
+    fn keyword_page(
+        &self,
+        query: &str,
+        start: Option<i64>,
+        end: Option<i64>,
+        offset: u32,
+        limit: u32,
+    ) -> Result<Vec<Hit>> {
         // Quote user terms individually so punctuation and FTS operators are literal input.
         let terms = query
             .split_whitespace()
@@ -136,14 +155,15 @@ impl Archive {
             )
         };
         let sql = format!("SELECT id,stamp,capture.source,{excerpt} FROM {from} WHERE {condition}
-          AND (?2 IS NULL OR stamp>=?2) AND (?3 IS NULL OR stamp<?3) ORDER BY {order} LIMIT 25 OFFSET ?4");
+          AND (?2 IS NULL OR stamp>=?2) AND (?3 IS NULL OR stamp<?3) ORDER BY {order} LIMIT ?5 OFFSET ?4");
         let mut stmt = self.db.prepare(&sql)?;
-        let rows = stmt.query_map(params![terms, start, end, offset], |r| {
+        let rows = stmt.query_map(params![terms, start, end, offset, limit], |r| {
             Ok(Hit {
                 id: r.get(0)?,
                 stamp: r.get(1)?,
                 source: r.get(2)?,
                 snippet: r.get(3)?,
+                cosine: None,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

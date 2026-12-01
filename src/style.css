@@ -769,3 +769,43 @@ dialog::backdrop {
     gap: 6px;
   }
 }
+.searchTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 2px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.searchTools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.searchTools select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  padding: 5px 8px;
+}
+.indexError {
+  font-size: 13px;
+  color: #754f23;
+  margin-top: 8px;
+}
+.hit p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+.hit mark {
+  background: #e3efbc;
+  color: inherit;
+  border-radius: 2px;
+}

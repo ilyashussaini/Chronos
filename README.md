@@ -1,34 +1,44 @@
 # Chronos — Local-First Searchable Digital Memory
 
-Chronos helps you find something you saw on screen. Start a session, choose a window or display, and search its visible text later. Each result opens the original screenshot and shows its capture time and available source label. Chronos opens with capture off on every launch.
+Chronos helps you find something you saw on screen. Start a session, choose a window or display, and find it later by exact words or by describing the idea you remember. Each result opens the original screenshot and shows its capture time and available source label. Chronos opens with capture off on every launch.
 
-![Real keyword result from the synthetic observatory document in the Chromium integration test](docs/synthetic-search.png)
+![Real search result from the synthetic observatory document in the Chromium integration test](docs/synthetic-search.png)
 
 ## Run on Windows
 
-Use a Windows 11 x64 PC with the current Microsoft Edge WebView2 Runtime. The portable ZIP accompanying this project contains an unsigned, cross-compiled Windows executable. Its first launch and native picker still need verification on Windows.
+Use a Windows 11 x64 PC with the current Microsoft Edge WebView2 Runtime. The portable ZIP accompanying this project contains an unsigned, cross-compiled Windows executable. Milestone 1 capture, search, the viewer and stopped-window screenshots were confirmed on Windows by the project owner. This Milestone 2 binary and its inference runtime were built on Linux and need a native Windows check.
 
 1. Install Tesseract 5 with English language data. A typical installation puts the executable in `C:\Program Files\Tesseract-OCR`. Chronos also checks directories on your PATH.
-2. Install or update Microsoft Edge WebView2 Evergreen Runtime if needed. Both prerequisites are free. The following commands use Windows Package Manager.
+2. Install or update Microsoft Edge WebView2 Evergreen Runtime if needed. The ONNX Runtime DLL also uses the Microsoft Visual C++ 2015–2022 x64 Redistributable. All prerequisites are free. The following commands use Windows Package Manager.
 
    ```powershell
    winget install --exact --id UB-Mannheim.TesseractOCR
    winget install --exact --id Microsoft.EdgeWebView2Runtime
+   winget install --exact --id Microsoft.VCRedist.2015+.x64
    ```
 
-3. Extract **all** files from `Chronos-Windows-x64.zip` into a folder. Keep `WebView2Loader.dll` beside `Chronos.exe`. Double-click `Chronos.exe`.
+3. Close the old Chronos process. Extract **all** files from the new portable ZIP into a separate folder. Keep `WebView2Loader.dll` and the complete `semantic` directory beside `Chronos.exe`. Launch the new executable. It uses the existing app identifier and archive directory. No export, copy or recapture is required.
 4. Open **Preferences** to see the absolute archive path and adjust the interval. The default is 30 seconds. Choose **Start capture**, review the sensitive-content notice, and choose a source in the picker.
+
+### Search an existing archive
+
+The portable download includes the quantized model, tokenizer and CPU runtime. First launch works offline. A background worker reads existing OCR text and adds one vector per nonempty capture to a new SQLite table. Original screenshots, timestamps, OCR, thumbnails and FTS rows stay in place. Fresh captures appear in Keyword as soon as OCR commits. Semantic indexing follows independently. After interruption, the worker resumes from missing vectors.
+
+**Hybrid** becomes the default when at least one vector is ready. **Keyword** searches all indexed OCR and source labels, including captures still awaiting an embedding. **Semantic** finds nearby text meanings. For the synthetic observatory document, try **marigold telescope** in Keyword and **astronomy equipment** in Semantic. The date filter works in every mode. The status beside the mode selector shows indexed captures out of captures with recognized text. An empty query always browses the timeline.
+
+If semantic initialization fails, Keyword remains available. Extract the full ZIP, check the x64 Visual C++ runtime, and restart. The application does not fetch model files, send queries, or download replacements. ONNX Runtime telemetry is explicitly disabled at initialization. Queries and query vectors are transient. Capture vectors remain local and are deleted with their capture, including when deletion races with background inference.
 
 ### Build from source
 
-Install current Rust stable with the MSVC toolchain, Visual Studio 2022 Build Tools with **Desktop development with C++** and a Windows SDK, Node.js 22.13+ (or Node 24 LTS), and the runtime prerequisites above. From the directory containing `package.json` run the following.
+Install current Rust stable with the MSVC toolchain, Visual Studio 2022 Build Tools with **Desktop development with C++** and a Windows SDK, Node.js 22.13+ (or Node 24 LTS), Python 3 for the one-time asset preparation script, and the runtime prerequisites above. From the directory containing `package.json` run the following.
 
 ```powershell
+python scripts/prepare_model.py
 npm ci
 npm run tauri dev
 ```
 
-To produce an NSIS installer on Windows, run `npm run tauri build`. Tauri places it under `src-tauri/target/release/bundle/nsis/`. Dependency installation and initial compilation require internet access. The installed application performs capture, OCR and search locally. The Windows installer build has not been exercised here.
+To produce an NSIS installer on Windows, run `npm run tauri build`. Tauri places it under `src-tauri/target/release/bundle/nsis/`. Dependency installation and initial compilation require internet access. The preparation script retrieves two hash-pinned build inputs, a vendored Xenova all-MiniLM-L6-v2 archive from the npm registry and the official ONNX Runtime 1.22.1 wheel from PyPI. It extracts only model data, native runtime and licenses. End users do not need Python. Tauri copies these resources for dev and installer builds. The Windows installer build has not been exercised here.
 
 ## Try the complete workflow on Windows
 
@@ -55,17 +65,26 @@ For a native check, use a synthetic document and take the same snip with the set
 | Tauri commands in `src-tauri/src/main.rs` | Local IPC, app-data directory discovery, Windows window protection and dispatch to blocking workers |
 | Rust in `core/src/lib.rs` | Local Tesseract process, PNG file storage, metadata, thumbnail storage, SQLite transactions and FTS5 queries |
 
-The session sends at most one frame through encoding and OCR at a time. A worker supplies the image to Tesseract through an anonymous temporary file attached to standard input. English sparse-text recognition produces the text stored with the capture. The next interval begins after indexing finishes. This caps backlog on a slow machine. Search and image reads can run while OCR is working.
+The session sends at most one frame through encoding and OCR at a time. A worker supplies the image to Tesseract through an anonymous temporary file attached to standard input. English sparse-text recognition produces the text stored with the capture. The next interval begins after OCR and the capture write finish. This caps backlog on a slow machine. Search and image reads can run while OCR is working.
 
 Each capture has a UUID, a millisecond Unix timestamp, a relative PNG path, available source metadata, recognized text and a JPEG thumbnail. A SQLite trigger updates the external-content FTS5 index in the same transaction as the capture row. Keyword searches quote each term, combine terms with AND, rank by BM25, and return an excerpt. Browsing without keywords uses a descending timestamp index. A local calendar date maps to a half-open time range between successive local midnights. The UI requests 24 results and one lookahead row per page.
+
+### How the rankings work
+
+- **Embeddings** are numerical coordinates learned from examples of related sentences. Chronos tokenizes the first 256 WordPiece tokens, runs a quantized six-layer English MiniLM sentence transformer on CPU, averages the token representations and normalizes the resulting 384 numbers. A query goes through the same steps. Quantization reduces the weights download to about 23 MB and avoids a Python or GPU dependency.
+- **Cosine similarity** measures how closely two vectors point in the same direction. With unit-length vectors it is their dot product. Higher values indicate more similar text. The displayed number is a similarity score with a range of −1 to 1. It has no probability interpretation.
+- **BM25** uses term frequency, term rarity across the archive and document length. This makes distinctive identifiers or short exact phrases particularly useful. Chronos requires all the literal query terms in keyword mode. FTS5 also selects an excerpt near the matches.
+- **Reciprocal rank fusion** combines positions in two lists whose raw scores use different scales. At one-based rank *r*, a keyword hit contributes `1.25 / (20 + r)` and a semantic hit contributes `1 / (20 + r)`. A capture found by both receives both contributions. The modest lexical weight favors exact vocabulary. The benchmark below did not establish an advantage over semantic alone on its small corpus.
+
+Semantic ranking scans normalized SQLite vectors for captures satisfying the date filter. Only neighbors with cosine at least 0.22 enter the top 200. Hybrid fuses these with up to 200 lexical candidates. Keyword pagination remains uncapped. Displayed cosine always comes from a measured neighbor. The cutoff and fusion weights are heuristics. Snippets use FTS excerpts for lexical candidates and an OCR preview for semantic-only hits. Source names come from the granted track. An opaque identifier such as `screen:0:0` is displayed as **Selected display**. Chronos cannot infer the application filling a shared monitor.
 
 ## Privacy and deletion
 
 - The source picker grants access for the current session. Pause and stop release the video tracks immediately. A generation counter discards a late picker result or a frame still being encoded. A frame already handed to the OCR worker may complete.
 - Before a session, users must acknowledge that passwords, private conversations, other people's activity and sensitive information should be kept out of the selected source.
 - Chronos sets display affinity only on its own main window. By default Windows receives WDA_EXCLUDEFROMCAPTURE. The stopped screenshot preference requests WDA_NONE. Before the source picker opens, Chronos requests exclusion and checks it with GetWindowDisplayAffinity. Failure blocks capture. The exclusion stays in effect during selection, recording and pause. After stop or picker cancellation the stopped preference applies again. Capture respects what the OS and sharing runtime make available. Protected content may appear blank.
-- Preferences shows the actual local data directory, typically `%LOCALAPPDATA%\dev.chronos.memory`. It contains `archive.sqlite3`, an archive lock, and UUID-named PNGs under `captures\`. The index and thumbnails live in SQLite. The local WebView preference stores the interval.
-- Deletion stops sampling, waits for any submitted frame, removes database and FTS entries, and reconciles image files. SQLite and FTS secure deletion are enabled. A single-process archive lock prevents overlapping file reconciliation. Startup removes orphaned UUID images left after an interrupted save or deletion.
+- Preferences shows the actual local data directory, typically `%LOCALAPPDATA%\dev.chronos.memory`. It contains `archive.sqlite3`, an archive lock, and UUID-named PNGs under `captures\`. The text index, versioned embedding rows and thumbnails live in SQLite. The local WebView preference stores the interval.
+- Deletion stops sampling, waits for any submitted frame, removes capture, embedding and FTS entries, and reconciles image files. SQLite and FTS secure deletion are enabled. A single-process archive lock prevents overlapping file reconciliation. Startup removes orphaned UUID images left after an interrupted save or deletion.
 - The archive is readable by processes with access to your Windows account. Use normal account and device protections. Deletion applies to the live archive. Backups, filesystem snapshots, swap and independent copies have their own retention.
 - Chronos has no capture upload, cloud OCR, analytics, telemetry, account system, clipboard, microphone, keyboard monitoring or startup recorder. The app bundles its frontend assets. Repository ignore rules exclude runtime history, databases, images, secret files and build products. Only the explicitly named synthetic test image, synthetic demo screenshot and app icon are allowed image assets.
 
@@ -74,22 +93,24 @@ Each capture has a UUID, a millisecond Unix timestamp, a relative PNG path, avai
 | Check | Observed result |
 | --- | --- |
 | TypeScript and Vite production build | Passed |
-| Session lifecycle tests | 4 passed. Covered explicit start, pause releasing the stream, stop during source selection or encoding, picker denial and OCR failure. |
-| Rust integration tests with Tesseract 5.5.0 and bundled SQLite | 4 passed. Covered actual OCR, snippet retrieval, BM25 ordering, quoted input, date boundaries, pagination, reopened storage, original image bytes, individual deletion, all-history deletion, orphan cleanup and archive locking. |
-| Chromium workflow on Linux | Passed. Launched the production UI, acknowledged consent, automatically selected a named synthetic browser tab, captured it through a real media track, ran OCR, stopped, searched, opened the full image, restarted the browser, searched again and deleted the result and PNG. |
+| TypeScript behavior tests | 6 passed. Covered source labels and safe text highlights. Covered explicit start, pause releasing the stream, stop during source selection or encoding, picker denial and OCR failure. |
+| Rust integration tests with Tesseract 5.5.0, bundled SQLite and real MiniLM | 7 passed. Added a populated Milestone 1 migration, vector deletion during indexing, missing-model fallback, asynchronous backfill, new capture indexing and vocabulary-independent retrieval. Covered actual OCR, snippet retrieval, BM25 ordering, quoted input, date boundaries, pagination, reopened storage, original image bytes, individual deletion, all-history deletion, orphan cleanup and archive locking. |
+| Chromium workflow on Linux | Passed. Launched the production UI, acknowledged consent, automatically selected a named synthetic browser tab, captured it through a real media track, ran OCR, stopped, switched between all three modes, retrieved a paraphrase with real embeddings, checked highlights, opened the full image, restarted the browser, searched again and deleted the result and PNG. |
 | Windows x64 release build | Cross-compiled successfully. Inspected the PE executable, WebView2 loader dependency and embedded frontend asset names. |
 | Screenshot preference on Linux | Passed with simulated Win32 affinity calls. Checked default exclusion, opt-in and reload, disabling the preference, failure blocking the picker, consent cancellation, protected selection and recording, pause, and restoration on stop. |
-| Native Windows acceptance | Pending. Check first launch, WebView2 picker and OS indicators, window/display selection, protected content, window exclusion and NSIS installation on Windows. |
+| Native Windows acceptance | Milestone 1 verified by the owner. For this build, check DLL loading, backfill of an existing history, conceptual search while offline, native capture/exclusion regression and installer behavior on Windows. |
 
-The Chromium workflow uses a test-only local bridge in place of Tauri IPC. It invokes the production Rust OCR and archive implementation on a temporary directory. The bridge and automatic tab selection are confined to tests. The screenshot above was taken during that run.
+The Chromium workflow uses a test-only local bridge in place of Tauri IPC. It invokes the production Rust OCR and archive implementation on a temporary directory. The bridge and automatic tab selection are confined to tests. The bridge and production service call the same encoder and ranking code. Native background indexing is also exercised separately by the Rust tests.
 
-Run the core checks from the repository root with Rust, Node and Tesseract English data installed.
+Run the complete suite on Linux from the repository root with Rust, Node, Python 3 and Tesseract English data installed.
 
 ```sh
 npm ci
 npm run build
 npm test
-cargo test --locked --manifest-path core/Cargo.toml
+python scripts/prepare_model.py --platform linux --output /tmp/chronos-model
+export CHRONOS_TEST_MODEL=/tmp/chronos-model
+cargo test --locked --release --manifest-path core/Cargo.toml -- --include-ignored
 ```
 
 To repeat the Linux workflow, install Python Playwright and Chromium. The script uses a system `chromium`, an executable specified by `CHROMIUM`, or Playwright's installed Chromium. It serves only the frontend build on a temporary loopback port.
@@ -98,6 +119,10 @@ To repeat the Linux workflow, install Python Playwright and Chromium. The script
 cargo build --locked --manifest-path core/Cargo.toml --example smoke_bridge
 python tests/workflow.py
 ```
+
+## Retrieval benchmark
+
+The reproducible evaluation includes 30 rendered synthetic screenshots, actual OCR, 20 manually labeled queries, per-query ranked IDs, quality, latency and memory measurements. [Results and reproduction instructions](benchmark/README.md)
 
 ## Engineering decisions for interviews
 
@@ -111,4 +136,4 @@ python tests/workflow.py
 
 Windows x64 is the target. English OCR quality depends on text size, contrast, language and layout. Source labels depend on the picker and may identify only a window, tab or display type. Minimized, restricted or closed sources can stop producing usable frames. Display capture includes the visible content of that display.
 
-Full-resolution PNGs can consume substantial disk space over long sessions. The MVP has manual deletion and configurable sampling. It does not deduplicate frames, enforce a storage quota, encrypt its own database or perform semantic search. Base64 IPC makes large frames more memory-intensive. No throughput, storage-saving or latency benchmarks have been measured.
+Full-resolution PNGs can consume substantial disk space over long sessions. The MVP has manual deletion and configurable sampling. Frame deduplication, disk quotas and application-level encryption remain outside this milestone. Semantic retrieval uses OCR text alone. Relevant content after the model token limit remains keyword-searchable. Exact vector scans grow linearly with the number of eligible captures. Base64 IPC makes large frames more memory-intensive. The search benchmark covers a small warm Linux archive. Windows desktop latency and large-archive throughput are unmeasured.

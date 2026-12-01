@@ -1,0 +1,38 @@
+{
+ "documents": {
+  "train":"Rail bulletin | Copperline 72\nThe evening train will depart twenty minutes late. A replacement coach leaves the station at dusk.",
+  "plane":"Airport departures | Runway 18\nThunderstorms have grounded three flights. Passengers may rebook at the airline counter.",
+  "bike":"Workshop card | Spoke 41\nRepair a flat bicycle tire. Remove the wheel, patch the punctured tube and inflate it.",
+  "bus":"Transit alert | Linden Loop\nRoad construction has delayed the downtown bus. Expect a longer commute on Monday.",
+  "loan":"Library circulation | Amber Shelf\nBorrowed novels can be renewed online before their due date. Return books at the desk.",
+  "reading":"Reading club | Paper Lantern\nMembers discussed the final chapter of the novel and chose a new author for autumn.",
+  "fines":"Library counter | Birch Ticket\nAn overdue book has a late fee. Bring borrowed items back to the library to clear the charge.",
+  "bank":"Finance desk | Brass Ledger\nThe home loan has a fixed interest rate. Mortgage repayments are due monthly.",
+  "backup":"Operations | Vault Echo\nRestore deleted files from the nightly backup. Verify the recovered folders before resuming work.",
+  "restore":"Recovery drill | Willow Copy\nAfter disk failure, recover lost documents from the external drive and check each restored file.",
+  "password":"Account settings | Indigo Key\nReset a forgotten password by requesting a recovery email and choosing a new passphrase.",
+  "garden":"Garden notebook | Fern Basin\nWilted tomato seedlings need moisture. Water the roots in the morning and cover the soil with mulch.",
+  "irrigation":"Greenhouse log | Moss Timer\nDrip irrigation supplies dry vegetable beds with water during a heatwave.",
+  "rain":"Weather station | Cloud Iris\nThe forecast predicts heavy rain and rising rivers. Flood watches remain in effect.",
+  "soup":"Kitchen notes | Golden Ladle\nSimmer lentils in vegetable broth until tender. Add cumin and lemon juice before serving.",
+  "bread":"Bakery card | Rye Moon\nKnead flour and yeast into dough. Let the loaf rise twice before baking.",
+  "oven":"Appliance guide | Kiln Dial\nReplace the faulty oven thermostat if the temperature control fails during baking.",
+  "refund":"Shop support | Coral Parcel\nReturn damaged merchandise within thirty days for a refund to your original payment card.",
+  "return":"Customer service | Cedar Receipt\nSend the broken purchase back with proof of payment to get your money reimbursed.",
+  "shipping":"Dispatch desk | Parcel Swift\nTrack an outbound order using its shipping number. Delivery is expected next Tuesday.",
+  "sleep":"Wellness leaflet | Quiet Orbit\nA regular bedtime and dark bedroom can improve sleep. Avoid caffeine late in the evening.",
+  "star":"Observatory | Juniper Meridian\nThe marigold telescope is ready for viewing Saturn and its rings tonight.",
+  "moon":"Almanac | Silver Crater\nThe lunar eclipse begins when Earth's shadow crosses the Moon. Watch the sky after midnight.",
+  "dentist":"Appointment card | Ivory Gate\nDental cleaning is scheduled for Thursday morning. Bring a list of current medicines.",
+  "meeting":"Team calendar | Olive Room\nMove the quarterly planning meeting from Tuesday to Wednesday. Notify all attendees.",
+  "battery":"Device manual | Spark Meter\nExtend laptop battery life by dimming the display and closing idle applications.",
+  "charge":"Power lab | Copper Cell\nA rechargeable cell stores electrical energy. Measure voltage before connecting the charger.",
+  "budget":"Accounts | Mint Column\nThe quarterly expense forecast exceeds the approved budget. Reduce spending before September.",
+  "seed":"Botany index | Maple Wing\nWind carries winged maple seeds away from the parent tree in spring.",
+  "archive":"Museum catalog | Glass Archive\nStore fragile paper manuscripts in acid free boxes away from direct light."
+ },
+ "queries":[
+  ["literal","Copperline 72",["train"]],["literal","Birch Ticket",["fines"]],["literal","home loan",["bank"]],["literal","Vault Echo",["backup"]],["literal","Moss Timer",["irrigation"]],["literal","vegetable broth",["soup"]],["literal","original payment card",["refund"]],["literal","marigold telescope",["star"]],["literal","quarterly",["meeting","budget"]],["literal","recovery",["restore","password"]],
+  ["concept","public transportation running behind schedule",["train","bus"]],["concept","getting my borrowed reading material back on time",["loan","fines"]],["concept","salvaging documents after computer storage damage",["backup","restore"]],["concept","keeping crops hydrated in hot weather",["garden","irrigation"]],["concept","money back for a faulty product",["refund","return"]],["concept","watching the heavens after sunset",["star","moon"]],["concept","making a computer run longer away from a wall outlet",["battery"]],["concept","how to mend a puncture on my two wheeler",["bike"]],["concept","cooking a legume stew",["soup"]],["concept","reschedule a group discussion",["meeting"]]
+ ]
+}

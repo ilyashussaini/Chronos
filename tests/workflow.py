@@ -15,7 +15,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
-DRIVER = ROOT / "core/target/debug/examples/smoke_bridge"
+DRIVER = Path(os.environ.get("CHRONOS_SMOKE_DRIVER", ROOT / "core/target/debug/examples/smoke_bridge"))
 TITLE = "Chronos sample · Observatory field notes"
 
 
@@ -130,9 +130,19 @@ def run():
             assert affinity["excluded"] is False
             app.get_by_role("button", name="Memory archive").click()
             search = app.get_by_role("textbox", name="Search your captures")
+            if os.environ.get("CHRONOS_TEST_MODEL"):
+                modes=app.get_by_role("combobox", name="Search mode")
+                expect(modes).to_have_value("hybrid")
+                modes.select_option("keyword")
+                search.fill("astronomy equipment")
+                expect(app.get_by_text("No matching captures")).to_be_visible()
+                modes.select_option("semantic")
+                expect(app.locator(".result").filter(has_text="Cosine")).to_be_visible()
+                modes.select_option("hybrid")
             search.fill("marigold telescope")
             result = app.locator(".result").filter(has_text="marigold telescope")
             expect(result).to_be_visible(timeout=10000)
+            expect(result.locator("mark").first).to_be_visible()
             if os.environ.get("CHRONOS_DEMO_IMAGE"):
                 expect(result.get_by_alt_text("Capture thumbnail")).to_be_visible()
                 app.screenshot(path=os.environ["CHRONOS_DEMO_IMAGE"])
