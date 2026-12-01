@@ -1,0 +1,1 @@
+16 attempts, 8 duplicates skipped, 0 meaningful edits skipped, 70 passage encodings avoided; PNG bytes 8618416, stored bytes 2508738

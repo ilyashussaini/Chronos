@@ -1,0 +1,9 @@
+cutoff 0.22: positives 8/8; unrelated 3/56
+cutoff 0.26: positives 8/8; unrelated 1/56
+cutoff 0.3: positives 8/8; unrelated 1/56
+128 Keyword median 0.054 p95 0.123 ms
+128 Semantic median 2.414 p95 34.946 ms
+128 Hybrid median 5.797 p95 39.221 ms
+2048 Keyword median 0.030 p95 0.071 ms
+2048 Semantic median 7.991 p95 42.195 ms
+2048 Hybrid median 9.540 p95 43.539 ms
