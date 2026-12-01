@@ -74,3 +74,29 @@ fn archive_lock_prevents_overlapping_writers() {
     drop(first);
     assert!(Archive::open(dir.path()).is_ok());
 }
+
+#[test]
+fn production_reference_is_stream_scoped_and_webp_cleanup_survives_restart() {
+    use chronos_core::capture::{compress, decode, duplicate};
+    let root = tempfile::tempdir().unwrap();
+    let mut db = Archive::open(root.path()).unwrap();
+    let pixels = image::RgbImage::from_pixel(320, 200, image::Rgb([13, 20, 24]));
+    let webp = compress(&vec![0; 10000], pixels.clone()).unwrap();
+    assert!(webp.starts_with(b"RIFF"));
+    let id = db.save(&webp, b"", 1, "Synthetic", "test").unwrap();
+    let last = ("stream A".to_string(), id.clone());
+    let old = db.reference_frame(Some(&last), "stream A").unwrap();
+    assert!(duplicate(&decode(&old).unwrap(), &pixels, 1));
+    assert!(db.reference_frame(Some(&last), "stream B").is_none());
+    drop(db);
+    let orphan = root
+        .path()
+        .join("captures/94f706e3-12dc-49b6-8129-f461a89e7f61.webp");
+    std::fs::write(&orphan, &webp).unwrap();
+    db = Archive::open(root.path()).unwrap();
+    assert!(!orphan.exists());
+    assert_eq!(db.image(&id, false).unwrap(), webp);
+    db.delete(Some(&id)).unwrap();
+    assert!(db.reference_frame(Some(&last), "stream A").is_none());
+    assert_eq!(root.path().join("captures").read_dir().unwrap().count(), 0);
+}

@@ -43,3 +43,4 @@ credentials/
 secrets/
 
 src-tauri/semantic/
+!docs/workflow.gif

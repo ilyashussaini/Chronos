@@ -63,9 +63,7 @@ async fn store(
         let reference = {
             let db = archive.lock().map_err(|_| "Archive unavailable")?;
             db.attempt().map_err(|e| e.to_string())?;
-            last.as_ref()
-                .filter(|(session, _)| session == &stream_id)
-                .and_then(|(_, id)| db.image(id, false).ok())
+            db.reference_frame(last.as_ref(), &stream_id)
         };
         use chronos_core::capture::{compress, decode, duplicate};
         let pixels = decode(&png).map_err(|e| e.to_string())?;

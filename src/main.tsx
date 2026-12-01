@@ -139,29 +139,6 @@ function Modal({
     </dialog>
   );
 }
-function EmptyArt() {
-  return (
-    <div className="art" aria-hidden="true">
-      <div className="sheet back" />
-      <div className="sheet mid" />
-      <div className="sheet front">
-        <div className="mini">
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="docLines">
-          <b />
-          <b />
-          <b />
-        </div>
-      </div>
-      <div className="scan">
-        <ScanLine size={20} />
-      </div>
-    </div>
-  );
-}
 function App() {
   const [view, setView] = useState<"archive" | "settings">("archive"),
     [status, setStatus] = useState<Status>("idle");
@@ -428,48 +405,49 @@ function App() {
     </button>
   );
   return (
-    <div className="app">
-      <aside>
-        <div className="brand">
-          <div className="logo">
-            <i />
-            <i />
-            <i />
-          </div>
-          Chronos
-        </div>
-        <div className="workspace">WORKSPACE</div>
-        <nav>
-          <button
-            className={view === "archive" ? "active" : ""}
-            onClick={() => setView("archive")}
-          >
-            <Layers3 />
-            Memory archive
-          </button>
-          <button
-            className={view === "settings" ? "active" : ""}
-            onClick={() => setView("settings")}
-          >
-            <Settings2 />
-            Preferences
-          </button>
-        </nav>
-        <div className="sideFoot">
-          <ShieldCheck />
-          <div>
-            <strong>Local-only storage</strong>
-            <small>Private to this device</small>
-          </div>
-        </div>
-      </aside>
+    <div
+      className="app"
+      onKeyDown={(e) => {
+        if (
+          document.querySelector("dialog[open]") ||
+          !["ArrowDown", "ArrowUp"].includes(e.key)
+        )
+          return;
+        const items = Array.from(
+          document.querySelectorAll<HTMLButtonElement>("button.result"),
+        );
+        const pos = items.indexOf(document.activeElement as HTMLButtonElement);
+        if (
+          items.length &&
+          (pos >= 0 || document.activeElement === searchBox.current)
+        ) {
+          e.preventDefault();
+          items[
+            Math.min(
+              items.length - 1,
+              Math.max(0, pos + (e.key === "ArrowDown" ? 1 : -1)),
+            )
+          ].focus();
+        }
+      }}
+    >
       <main>
         <header>
-          <div className="crumb">
-            <Archive size={15} />
-            Workspace <ChevronRight size={13} />{" "}
-            <b>{view === "archive" ? "Archive" : "Preferences"}</b>
+          <div className="brand">
+            <span className="dial" aria-hidden="true" />
+            Chronos
           </div>
+          <nav aria-label="Workspace">
+            {(["archive", "settings"] as const).map((tab) => (
+              <button
+                key={tab}
+                aria-current={view === tab ? "page" : undefined}
+                onClick={() => setView(tab)}
+              >
+                {tab === "archive" ? "Memory archive" : "Preferences"}
+              </button>
+            ))}
+          </nav>
           <div className="controls">
             <span role="status" className={"status " + status}>
               <i />
@@ -507,13 +485,9 @@ function App() {
             <>
               <div className="headline">
                 <div>
-                  <h1>
-                    Memory archive<span>.</span>
-                  </h1>
-                  <p>Find something you’ve seen before.</p>
+                  <h1>Search your memory</h1>
                 </div>
                 <span className="counter">
-                  <Database size={14} />
                   {total} {total === 1 ? "capture" : "captures"}
                 </span>
               </div>
@@ -522,6 +496,7 @@ function App() {
                 <input
                   ref={searchBox}
                   aria-label="Search your captures"
+                  aria-description="Use Down Arrow to focus the first result, then Enter to open it."
                   placeholder={
                     mode === "keyword"
                       ? "Search words from your screen…"
@@ -591,7 +566,6 @@ function App() {
               <section className="timeline">
                 <div className="sectionHead">
                   <div className="sectionTitle">
-                    <History />
                     <h2>
                       {query.trim() ? "Search results" : "Activity timeline"}
                     </h2>
@@ -638,7 +612,7 @@ function App() {
                     </button>
                   </div>
                 ) : visible.length ? (
-                  <div className="results">
+                  <div className={query.trim() ? "results matches" : "results"}>
                     {visible.map((r, i) => (
                       <React.Fragment key={r.id}>
                         {!query.trim() &&
@@ -658,15 +632,22 @@ function App() {
                               {query.trim() ? day(r.stamp) + " · " : ""}
                               {fmt(r.stamp)}
                               {r.cosine != null && (
-                                <span title="Cosine similarity between local text embeddings">
+                                <span
+                                  title={`Cosine similarity: ${r.cosine.toFixed(2)}`}
+                                >
                                   {" "}
-                                  · Cosine {r.cosine.toFixed(2)}
+                                  · Related match
                                 </span>
                               )}
                             </small>
                             <p>
                               {r.snippet
-                                ? highlighted(r.snippet, query)
+                                ? highlighted(
+                                    r.snippet
+                                      .replace(/(?:^|\s)(?:[|¦]\s*){2,}/g, " ")
+                                      .trim() || r.snippet,
+                                    query,
+                                  )
                                 : "No readable text in this capture."}
                             </p>
                           </div>
@@ -677,7 +658,7 @@ function App() {
                   </div>
                 ) : (
                   <div className="empty">
-                    <EmptyArt />
+                    <span className="dial emptyDial" aria-hidden="true" />
                     <h3>
                       {filtered
                         ? "No matching captures"
@@ -730,29 +711,6 @@ function App() {
                   </div>
                 )}
               </section>
-              <div className="infoGrid">
-                <div>
-                  <Clock3 />
-                  <section>
-                    <strong>Capture interval</strong>
-                    <p>Every {intervalSec} seconds</p>
-                  </section>
-                  <button
-                    className="icon"
-                    aria-label="Change capture interval"
-                    onClick={() => setView("settings")}
-                  >
-                    <ArrowDownLeft size={16} />
-                  </button>
-                </div>
-                <div>
-                  <LockKeyhole />
-                  <section>
-                    <strong>Private by design</strong>
-                    <p>Screenshots and OCR stay on this device.</p>
-                  </section>
-                </div>
-              </div>
             </>
           ) : (
             <>
@@ -887,7 +845,7 @@ function App() {
             <span className={"dot " + (busy ? "working" : "")} />
             {busy ? "Indexing a capture" : "Local workspace"}
           </span>
-          <span>Chronos / v0.3</span>
+          <span>Chronos / v0.4</span>
         </footer>
       </main>
       {dialog === "consent" && (

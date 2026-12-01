@@ -137,7 +137,7 @@ def run():
                 search.fill("astronomy equipment")
                 expect(app.get_by_text("No matching captures")).to_be_visible()
                 modes.select_option("semantic")
-                expect(app.locator(".result").filter(has_text="Cosine")).to_be_visible()
+                expect(app.locator(".result").filter(has_text="Related match")).to_be_visible()
                 modes.select_option("hybrid")
             search.fill("marigold telescope")
             result = app.locator(".result").filter(has_text="marigold telescope")
@@ -146,10 +146,23 @@ def run():
             if os.environ.get("CHRONOS_DEMO_IMAGE"):
                 expect(result.get_by_alt_text("Capture thumbnail")).to_be_visible()
                 app.screenshot(path=os.environ["CHRONOS_DEMO_IMAGE"])
-            result.click(timeout=10000)
+            if os.environ.get("CHRONOS_LAYOUT_DIR"):
+                folder=Path(os.environ["CHRONOS_LAYOUT_DIR"])
+                folder.mkdir(exist_ok=True,parents=True)
+                for width,height in [(760,560),(1180,810),(1440,900)]:
+                    app.set_viewport_size({"width":width,"height":height})
+                    assert app.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                    app.screenshot(path=folder/f"search-{width}.png")
+                app.set_viewport_size({"width":1180,"height":810})
+            search.focus()
+            search.press("ArrowDown")
+            expect(result).to_be_focused()
+            result.press("Enter")
             image = app.get_by_alt_text("Original captured screen")
             expect(image).to_be_visible()
             assert image.evaluate("img=>img.naturalWidth") > 320
+            if os.environ.get("CHRONOS_LAYOUT_DIR"):
+                app.screenshot(path=folder/"viewer.png")
             app.get_by_role("button", name="Actual size").click()
             expect(app.locator(".viewer.zoom")).to_be_visible()
             browser.close()

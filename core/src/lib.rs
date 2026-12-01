@@ -196,6 +196,14 @@ impl Archive {
         Ok(fs::read(self.images.join(path))?)
     }
 
+    pub fn reference_frame(
+        &self,
+        last: Option<&(String, String)>,
+        stream: &str,
+    ) -> Option<Vec<u8>> {
+        last.filter(|(previous, _)| previous == stream)
+            .and_then(|(_, id)| self.image(id, false).ok())
+    }
     pub fn attempt(&self) -> Result<()> {
         self.db
             .execute("UPDATE capture_stats SET attempted=attempted+1", [])?;
