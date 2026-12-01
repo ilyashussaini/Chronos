@@ -6,7 +6,7 @@ Chronos helps you find something you saw on screen. Start a session, choose a wi
 
 ## Run on Windows
 
-Use a Windows 11 x64 PC with the current Microsoft Edge WebView2 Runtime. The portable ZIP accompanying this project contains an unsigned, cross-compiled Windows executable. Milestone 1 capture, search, the viewer and stopped-window screenshots were confirmed on Windows by the project owner. This Milestone 2 binary and its inference runtime were built on Linux and need a native Windows check.
+Use a Windows 11 x64 PC with the current Microsoft Edge WebView2 Runtime. The portable ZIP accompanying this project contains an unsigned, cross-compiled Windows executable. Milestone 1 capture, search, the viewer and stopped-window screenshots were confirmed on Windows by the project owner. The owner also verified native launch, existing history, complete backfill and all three search modes with the Windows 0.2.0 portable build.
 
 1. Install Tesseract 5 with English language data. A typical installation puts the executable in `C:\Program Files\Tesseract-OCR`. Chronos also checks directories on your PATH.
 2. Install or update Microsoft Edge WebView2 Evergreen Runtime if needed. The ONNX Runtime DLL also uses the Microsoft Visual C++ 2015–2022 x64 Redistributable. All prerequisites are free. The following commands use Windows Package Manager.
@@ -27,6 +27,18 @@ The portable download includes the quantized model, tokenizer and CPU runtime. F
 **Hybrid** becomes the default when at least one vector is ready. **Keyword** searches all indexed OCR and source labels, including captures still awaiting an embedding. **Semantic** finds nearby text meanings. For the synthetic observatory document, try **marigold telescope** in Keyword and **astronomy equipment** in Semantic. The date filter works in every mode. The status beside the mode selector shows indexed captures out of captures with recognized text. An empty query always browses the timeline.
 
 If semantic initialization fails, Keyword remains available. Extract the full ZIP, check the x64 Visual C++ runtime, and restart. The application does not fetch model files, send queries, or download replacements. ONNX Runtime telemetry is explicitly disabled at initialization. Queries and query vectors are transient. Capture vectors remain local and are deleted with their capture, including when deletion races with background inference.
+
+### Verify the original Windows 0.2.0 portable build
+
+Source commit `dc2efaf373177e812502db6d2bfc76db8e3a515a`. Run the following in the download folder and compare the SHA-256 digest with `07236c5c8356aa913153ee363ef8ba34df565e78548a609c7f0da51b617dde04`.
+
+```powershell
+Get-FileHash .\Chronos-0.2.0-Windows-x64.zip -Algorithm SHA256
+```
+
+The ZIP contains the CPU runtime DLL, MiniLM weights, tokenizer, Apache 2.0 model license and attribution, MIT runtime license and third-party notices under `semantic/`. The package includes only the synthetic demo and benchmark material alongside the application and documentation. The encoder opens local files with ONNX Runtime telemetry disabled. Capture still requires consent, source selection and confirmed window exclusion.
+
+**Offline Windows acceptance**. Install the prerequisites and extract the verified ZIP first. Close Chronos completely, disconnect Wi-Fi and Ethernet, then launch Chronos. Open the included `examples/observatory.html` in a separate window. Start capture, select only that window, wait for its thumbnail, then stop. Wait for the local index to report ready. In Semantic mode search for **astronomy equipment** and open the observatory screenshot. In Keyword mode check **marigold telescope**. Close and relaunch while still disconnected and repeat the semantic query. Record pass/fail locally, then reconnect. Use only the synthetic document for this check.
 
 ### Build from source
 
@@ -98,7 +110,7 @@ Semantic ranking scans normalized SQLite vectors for captures satisfying the dat
 | Chromium workflow on Linux | Passed. Launched the production UI, acknowledged consent, automatically selected a named synthetic browser tab, captured it through a real media track, ran OCR, stopped, switched between all three modes, retrieved a paraphrase with real embeddings, checked highlights, opened the full image, restarted the browser, searched again and deleted the result and PNG. |
 | Windows x64 release build | Cross-compiled successfully. Inspected the PE executable, WebView2 loader dependency and embedded frontend asset names. |
 | Screenshot preference on Linux | Passed with simulated Win32 affinity calls. Checked default exclusion, opt-in and reload, disabling the preference, failure blocking the picker, consent cancellation, protected selection and recording, pause, and restoration on stop. |
-| Native Windows acceptance | Milestone 1 verified by the owner. For this build, check DLL loading, backfill of an existing history, conceptual search while offline, native capture/exclusion regression and installer behavior on Windows. |
+| Native Windows acceptance | Owner confirmed 0.2.0 launch, existing captures, complete backfill, keyword and hybrid retrieval, and semantic retrieval of two electric-vehicle Notepad captures for “battery-powered transportation”. Explicit disconnected cold start/search, 0.2.0 capture-exclusion regression and NSIS installation remain pending. |
 
 The Chromium workflow uses a test-only local bridge in place of Tauri IPC. It invokes the production Rust OCR and archive implementation on a temporary directory. The bridge and automatic tab selection are confined to tests. The bridge and production service call the same encoder and ranking code. Native background indexing is also exercised separately by the Rust tests.
 

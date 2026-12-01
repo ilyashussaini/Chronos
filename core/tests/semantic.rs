@@ -174,3 +174,50 @@ fn real_model_backfills_and_indexes_new_captures() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn late_inference_result_cannot_restore_deleted_history() {
+    // Pause a test encoder after it has fetched OCR, before returning its vector.
+    // Use the same pending read and conditional write as the background worker.
+    for erase_all in [false, true] {
+        let root = tempfile::tempdir().unwrap();
+        let archive = Arc::new(Mutex::new(Archive::open(root.path()).unwrap()));
+        let id = archive
+            .lock()
+            .unwrap()
+            .save(PNG, b"", 1, "Synthetic", "amber telescope")
+            .unwrap();
+        let worker_db = archive.clone();
+        let (entered, started) = std::sync::mpsc::sync_channel(0);
+        let (resume, gate) = std::sync::mpsc::sync_channel(0);
+        let worker = std::thread::spawn(move || {
+            let (pending_id, text) = worker_db.lock().unwrap().next_embedding().unwrap().unwrap();
+            assert_eq!(text, "amber telescope");
+            entered.send(()).unwrap();
+            gate.recv().unwrap();
+            worker_db
+                .lock()
+                .unwrap()
+                .put_embedding(&pending_id, &vector())
+                .unwrap();
+        });
+        started.recv_timeout(Duration::from_secs(10)).unwrap();
+        archive
+            .lock()
+            .unwrap()
+            .delete(if erase_all { None } else { Some(&id) })
+            .unwrap();
+        resume.send(()).unwrap();
+        worker.join().unwrap();
+        let db = archive.lock().unwrap();
+        assert_eq!(db.count().unwrap(), 0);
+        assert!(db.search("telescope", None, None, 0).unwrap().is_empty());
+        assert!(db.image(&id, false).is_err());
+        let raw = Connection::open(root.path().join("archive.sqlite3")).unwrap();
+        assert_eq!(
+            raw.query_row("SELECT count(*) FROM embedding", [], |r| r.get::<_, u64>(0))
+                .unwrap(),
+            0
+        );
+    }
+}

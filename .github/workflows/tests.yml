@@ -1,0 +1,26 @@
+name: Chronos tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+  core:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+      - run: python3 scripts/prepare_model.py --platform linux --output "$RUNNER_TEMP/chronos-model"
+      - run: CHRONOS_TEST_MODEL="$RUNNER_TEMP/chronos-model" cargo test --locked --release --manifest-path core/Cargo.toml -- --include-ignored
