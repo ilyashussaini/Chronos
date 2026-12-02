@@ -22,21 +22,31 @@ async function encode(
   return data.slice(data.indexOf(",") + 1);
 }
 
-export async function pick(ended: () => void): Promise<Feed> {
+export async function pick(ended: () => void, ownWindow: string | null): Promise<Feed> {
   if (!navigator.mediaDevices?.getDisplayMedia)
     throw new Error(
       "Install the current Microsoft Edge WebView2 Runtime to use the source picker.",
     );
   const stream = await navigator.mediaDevices.getDisplayMedia({
+    selfBrowserSurface: "exclude",
     audio: false,
     video: { frameRate: { ideal: 1, max: 2 } },
-  });
+  } as DisplayMediaStreamOptions);
   const video = document.createElement("video");
   video.muted = true;
   const track = stream.getVideoTracks()[0];
+  const label = track.label.trim();
+  const windowId = /^window:(\d+)(?::\d+)*$/i.exec(label)?.[1];
+  const ownTitle = /^Chronos(?: · (?:Memory archive|Capture off|Choosing source|Recording|Paused))?$/i;
+  if (track.getSettings().displaySurface !== "monitor" &&
+      ((ownWindow && windowId === ownWindow) || ownTitle.test(label))) {
+    stream.getTracks().forEach((t) => t.stop());
+    throw new Error("Chronos cannot record its own window. Start capture again and choose another window or a display.");
+  }
   const streamId = crypto.randomUUID();
   const source = sourceName(track.label, track.getSettings().displaySurface);
   const close = () => {
+    track.removeEventListener("ended", ended);
     stream.getTracks().forEach((t) => t.stop());
     video.pause();
     video.srcObject = null;
@@ -44,15 +54,28 @@ export async function pick(ended: () => void): Promise<Feed> {
   track.addEventListener("ended", ended, { once: true });
   video.srcObject = stream;
   // Return ownership of the stream immediately, even while the first frame is loading.
-  const playing = video.play();
+  // Some protected or unavailable sources never deliver a playable frame.
+  let timeout: ReturnType<typeof setTimeout>;
+  const playing = Promise.race([
+    video.play(),
+    new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => reject(new DOMException(
+        "Source did not become readable", "NotReadableError")), 10000);
+    }),
+  ]).finally(() => clearTimeout(timeout));
   playing.catch(() => {});
   return {
     close,
+    enable(value) {
+      if (track.readyState !== "live") return false;
+      track.enabled = value;
+      return true;
+    },
     async frame() {
       await playing;
       if (track.readyState !== "live" || track.muted || !video.videoWidth)
         throw new Error(
-          "The selected source is unavailable. Select it again to resume.",
+          "The selected source is unavailable. Start capture again and select another window or display.",
         );
       const stamp = Date.now();
       const canvas = document.createElement("canvas");

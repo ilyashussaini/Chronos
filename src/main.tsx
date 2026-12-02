@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { Session, type Status } from "./session";
 import { pick } from "./media";
-import { sourceName, highlightParts } from "./search";
+import { captureText, sourceName, highlightParts } from "./search";
 import "./style.css";
 
 type Mode = "keyword" | "semantic" | "hybrid";
@@ -49,6 +49,7 @@ type Hit = {
   stamp: number;
   source: string;
   snippet: string;
+  preview: string;
   cosine?: number | null;
 };
 type Dialog = "consent" | "history" | "capture" | null;
@@ -129,37 +130,16 @@ function Modal({
         close();
       }}
     >
-      <div className="dialogHead">
-        <span>{label}</span>
-        <button className="icon" aria-label="Close dialog" onClick={close}>
-          <X size={18} />
-        </button>
-      </div>
+      {!wide && (
+        <div className="dialogHead">
+          <span>{label}</span>
+          <button className="icon" aria-label="Close dialog" onClick={close}>
+            <X size={18} />
+          </button>
+        </div>
+      )}
       {children}
     </dialog>
-  );
-}
-function EmptyArt() {
-  return (
-    <div className="art" aria-hidden="true">
-      <div className="sheet back" />
-      <div className="sheet mid" />
-      <div className="sheet front">
-        <div className="mini">
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="docLines">
-          <b />
-          <b />
-          <b />
-        </div>
-      </div>
-      <div className="scan">
-        <ScanLine size={20} />
-      </div>
-    </div>
   );
 }
 function App() {
@@ -175,6 +155,7 @@ function App() {
     "pending" | "confirmed" | "failed"
   >("pending");
   const [protectionError, setProtectionError] = useState("");
+  const ownWindow = useRef<string | null>(null);
   const protectionQueue = useRef(Promise.resolve());
   const [total, setTotal] = useState(0),
     [refresh, setRefresh] = useState(0),
@@ -225,7 +206,7 @@ function App() {
     // Serialize changes so a slow idle request cannot clear an armed window.
     const apply = protectionQueue.current.then(async () => {
       if (!current) return;
-      await invoke("set_window_protection", {
+      ownWindow.current = await invoke<string | null>("set_window_protection", {
         exclude: sessionProtected || !allowScreenshots,
       });
       if (current) setProtection("confirmed");
@@ -266,7 +247,7 @@ function App() {
   const [session] = useState(
     () =>
       new Session({
-        pick,
+        pick: (ended) => pick(ended, ownWindow.current),
         save: async (frame) => {
           await invoke("store", {
             ...frame,
@@ -397,6 +378,17 @@ function App() {
       setDeleting(false);
     }
   };
+  const closeViewer = () => {
+    const target = selected?.id;
+    setSelected(null);
+    requestAnimationFrame(() =>
+      (
+        Array.from(
+          document.querySelectorAll<HTMLButtonElement>("button.result"),
+        ).find((b) => b.dataset.id === target) ?? searchBox.current
+      )?.focus(),
+    );
+  };
   const open = (hit: Hit) => {
     setZoom(false);
     setSelected(hit);
@@ -416,7 +408,7 @@ function App() {
   const startButton = (
     <button
       className="primary"
-      onClick={prepare}
+      onClick={status === "paused" ? () => session.resume() : prepare}
       disabled={checking || deleting}
     >
       <Play size={15} fill="currentColor" />
@@ -428,48 +420,49 @@ function App() {
     </button>
   );
   return (
-    <div className="app">
-      <aside>
-        <div className="brand">
-          <div className="logo">
-            <i />
-            <i />
-            <i />
-          </div>
-          Chronos
-        </div>
-        <div className="workspace">WORKSPACE</div>
-        <nav>
-          <button
-            className={view === "archive" ? "active" : ""}
-            onClick={() => setView("archive")}
-          >
-            <Layers3 />
-            Memory archive
-          </button>
-          <button
-            className={view === "settings" ? "active" : ""}
-            onClick={() => setView("settings")}
-          >
-            <Settings2 />
-            Preferences
-          </button>
-        </nav>
-        <div className="sideFoot">
-          <ShieldCheck />
-          <div>
-            <strong>Local-only storage</strong>
-            <small>Private to this device</small>
-          </div>
-        </div>
-      </aside>
+    <div
+      className="app"
+      onKeyDown={(e) => {
+        if (
+          document.querySelector("dialog[open]") ||
+          !["ArrowDown", "ArrowUp"].includes(e.key)
+        )
+          return;
+        const items = Array.from(
+          document.querySelectorAll<HTMLButtonElement>("button.result"),
+        );
+        const pos = items.indexOf(document.activeElement as HTMLButtonElement);
+        if (
+          items.length &&
+          (pos >= 0 || document.activeElement === searchBox.current)
+        ) {
+          e.preventDefault();
+          items[
+            Math.min(
+              items.length - 1,
+              Math.max(0, pos + (e.key === "ArrowDown" ? 1 : -1)),
+            )
+          ].focus();
+        }
+      }}
+    >
       <main>
         <header>
-          <div className="crumb">
-            <Archive size={15} />
-            Workspace <ChevronRight size={13} />{" "}
-            <b>{view === "archive" ? "Archive" : "Preferences"}</b>
+          <div className="brand">
+            <span className="dial" aria-hidden="true" />
+            Chronos
           </div>
+          <nav aria-label="Workspace">
+            {(["archive", "settings"] as const).map((tab) => (
+              <button
+                key={tab}
+                aria-current={view === tab ? "page" : undefined}
+                onClick={() => setView(tab)}
+              >
+                {tab === "archive" ? "Memory archive" : "Preferences"}
+              </button>
+            ))}
+          </nav>
           <div className="controls">
             <span role="status" className={"status " + status}>
               <i />
@@ -477,10 +470,16 @@ function App() {
             </span>
             {(status === "idle" || status === "paused") && startButton}
             {status === "recording" && (
-              <button onClick={() => session.release("paused")}>
+              <button onClick={() => session.pause()}>
                 <Pause size={15} />
                 Pause
               </button>
+            )}
+            {(status === "paused" || status === "recording") && (
+              <button onClick={() => {
+                setError("");
+                void session.start(intervalSec * 1000);
+              }}>Change source</button>
             )}
             {status !== "idle" && (
               <button onClick={() => session.release()}>
@@ -507,13 +506,9 @@ function App() {
             <>
               <div className="headline">
                 <div>
-                  <h1>
-                    Memory archive<span>.</span>
-                  </h1>
-                  <p>Find something you’ve seen before.</p>
+                  <h1>Search your memory</h1>
                 </div>
                 <span className="counter">
-                  <Database size={14} />
                   {total} {total === 1 ? "capture" : "captures"}
                 </span>
               </div>
@@ -522,6 +517,7 @@ function App() {
                 <input
                   ref={searchBox}
                   aria-label="Search your captures"
+                  aria-description="Use Down Arrow to focus the first result, then Enter to open it."
                   placeholder={
                     mode === "keyword"
                       ? "Search words from your screen…"
@@ -569,59 +565,59 @@ function App() {
                     </option>
                   </select>
                 </label>
+                <div className="date">
+                  <CalendarDays size={15} />
+                  <label>
+                    {date || "All dates"}
+                    <input
+                      aria-label="Filter by date"
+                      type="date"
+                      value={date}
+                      onChange={(e) => {
+                        setPage(0);
+                        setDate(e.target.value);
+                      }}
+                    />
+                  </label>
+                  {date && (
+                    <button
+                      aria-label="Clear date"
+                      className="icon"
+                      onClick={() => {
+                        setPage(0);
+                        setDate("");
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>{" "}
                 <span role="status">
                   {!desktop
                     ? "Open the desktop app to search"
                     : index?.error
-                      ? "Keyword available · Semantic index unavailable"
+                      ? "Using keyword search"
                       : !index?.ready
                         ? "Loading local search model…"
                         : index.indexed < index.total
                           ? `Indexing text · ${index.indexed} of ${index.total}`
                           : index.total === 0
                             ? "Model ready · Waiting for text"
-                            : `Local index ready · ${index.indexed} indexed`}
+                            : ""}
                 </span>
               </div>
               {index?.error && (
-                <p className="indexError">
+                <details className="indexError">
+                  <summary>Semantic search details</summary>
                   {index.error} Check the semantic folder and restart Chronos.
-                </p>
+                </details>
               )}
               <section className="timeline">
                 <div className="sectionHead">
                   <div className="sectionTitle">
-                    <History />
                     <h2>
                       {query.trim() ? "Search results" : "Activity timeline"}
                     </h2>
-                  </div>
-                  <div className="date">
-                    <CalendarDays size={15} />
-                    <label>
-                      {date || "All dates"}
-                      <input
-                        aria-label="Filter by date"
-                        type="date"
-                        value={date}
-                        onChange={(e) => {
-                          setPage(0);
-                          setDate(e.target.value);
-                        }}
-                      />
-                    </label>
-                    {date && (
-                      <button
-                        aria-label="Clear date"
-                        className="icon"
-                        onClick={() => {
-                          setPage(0);
-                          setDate("");
-                        }}
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
                   </div>
                 </div>
                 {loading ? (
@@ -638,46 +634,54 @@ function App() {
                     </button>
                   </div>
                 ) : visible.length ? (
-                  <div className="results">
-                    {visible.map((r, i) => (
-                      <React.Fragment key={r.id}>
-                        {!query.trim() &&
-                          (i === 0 ||
-                            day(visible[i - 1].stamp) !== day(r.stamp)) && (
-                            <h3 className="day">{day(r.stamp)}</h3>
-                          )}
-                        <button className="result" onClick={() => open(r)}>
-                          <div className="thumb">
-                            <Picture id={r.id} small />
-                          </div>
-                          <div className="hit">
-                            <strong>
-                              {highlighted(sourceName(r.source), query)}
-                            </strong>
-                            <small>
-                              {query.trim() ? day(r.stamp) + " · " : ""}
-                              {fmt(r.stamp)}
-                              {r.cosine != null && (
-                                <span title="Cosine similarity between local text embeddings">
-                                  {" "}
-                                  · Cosine {r.cosine.toFixed(2)}
-                                </span>
+                  <div className={query.trim() ? "results matches" : "results"}>
+                    {visible.map((r, i) => {
+                      const text = captureText(r, query);
+                      return (
+                        <React.Fragment key={r.id}>
+                          {!query.trim() &&
+                            (i === 0 ||
+                              day(visible[i - 1].stamp) !== day(r.stamp)) && (
+                              <h3 className="day">{day(r.stamp)}</h3>
+                            )}
+                          <button
+                            className="result"
+                            data-id={r.id}
+                            onClick={() => open(r)}
+                          >
+                            <div className="thumb">
+                              <Picture id={r.id} small />
+                            </div>
+                            <div className="hit">
+                              <strong>{highlighted(text.title, query)}</strong>
+                              <small>
+                                {text.source !== text.title
+                                  ? text.source + " · "
+                                  : ""}
+                                {query.trim() ? day(r.stamp) + " · " : ""}
+                                {fmt(r.stamp)}
+                                {r.cosine != null && (
+                                  <span
+                                    title={`Cosine similarity: ${r.cosine.toFixed(2)}`}
+                                  >
+                                    {" "}
+                                    · Related match
+                                  </span>
+                                )}
+                              </small>
+                              {text.excerpt && (
+                                <p>{highlighted(text.excerpt, query)}</p>
                               )}
-                            </small>
-                            <p>
-                              {r.snippet
-                                ? highlighted(r.snippet, query)
-                                : "No readable text in this capture."}
-                            </p>
-                          </div>
-                          <ChevronRight size={18} />
-                        </button>
-                      </React.Fragment>
-                    ))}
+                            </div>
+                            <ChevronRight size={18} />
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="empty">
-                    <EmptyArt />
+                    <span className="dial emptyDial" aria-hidden="true" />
                     <h3>
                       {filtered
                         ? "No matching captures"
@@ -730,29 +734,6 @@ function App() {
                   </div>
                 )}
               </section>
-              <div className="infoGrid">
-                <div>
-                  <Clock3 />
-                  <section>
-                    <strong>Capture interval</strong>
-                    <p>Every {intervalSec} seconds</p>
-                  </section>
-                  <button
-                    className="icon"
-                    aria-label="Change capture interval"
-                    onClick={() => setView("settings")}
-                  >
-                    <ArrowDownLeft size={16} />
-                  </button>
-                </div>
-                <div>
-                  <LockKeyhole />
-                  <section>
-                    <strong>Private by design</strong>
-                    <p>Screenshots and OCR stay on this device.</p>
-                  </section>
-                </div>
-              </div>
             </>
           ) : (
             <>
@@ -767,12 +748,14 @@ function App() {
               <section className="pref">
                 <Clock3 />
                 <div>
-                  <h2>Capture interval</h2>
+                  <h2>Capture</h2>
+                  <label htmlFor="interval">Screenshot interval</label>
                   <p>
                     Allow at least this much time between indexed screenshots.
                     Set before starting a session.
                   </p>
                   <select
+                    id="interval"
                     aria-label="Capture interval"
                     value={intervalSec}
                     disabled={status === "recording" || status === "selecting"}
@@ -793,7 +776,7 @@ function App() {
               <section className="pref">
                 <HardDrive />
                 <div>
-                  <h2>Local archive</h2>
+                  <h2>Storage</h2>
                   <label>
                     Duplicate sensitivity{" "}
                     <select
@@ -809,12 +792,21 @@ function App() {
                     </select>
                   </label>
                   {stats.length > 0 && (
-                    <p>
-                      {total} captures · {(stats[3] / 1048576).toFixed(1)} MiB
-                      <br />
-                      Since upgrade or history reset: {stats[0]} attempted ·{" "}
-                      {stats[1]} saved · {stats[2]} duplicates avoided
-                    </p>
+                    <dl className="stats">
+                      {Object.entries({
+                        Captures: total,
+                        "Archive size":
+                          (stats[3] / 1048576).toFixed(1) + " MiB",
+                        "Attempts since reset": stats[0],
+                        "Saved since reset": stats[1],
+                        "Duplicates avoided": stats[2],
+                      }).map(([k, v]) => (
+                        <React.Fragment key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </React.Fragment>
+                      ))}
+                    </dl>
                   )}
                   <p>
                     Screenshots, thumbnails and the search database are stored
@@ -828,7 +820,7 @@ function App() {
               <section className="pref">
                 <ShieldCheck />
                 <div>
-                  <h2>Window screenshots</h2>
+                  <h2>Privacy</h2>
                   <p>
                     Allow Snipping Tool and other screen-sharing tools to see
                     the Chronos window, including any history on screen. Capture
@@ -866,7 +858,7 @@ function App() {
               <section className="pref">
                 <Trash2 />
                 <div>
-                  <h2>Delete history</h2>
+                  <h3>Delete history</h3>
                   <p>
                     Stop capture and permanently remove all saved screenshots,
                     thumbnails and search entries.
@@ -887,7 +879,7 @@ function App() {
             <span className={"dot " + (busy ? "working" : "")} />
             {busy ? "Indexing a capture" : "Local workspace"}
           </span>
-          <span>Chronos / v0.3</span>
+          <span>Chronos / v0.4</span>
         </footer>
       </main>
       {dialog === "consent" && (
@@ -929,17 +921,25 @@ function App() {
         </Modal>
       )}
       {selected && !dialog && (
-        <Modal wide label="Capture viewer" close={() => setSelected(null)}>
+        <Modal wide label="Capture viewer" close={closeViewer}>
           <div className="viewerTop">
             <div>
-              <h2>{sourceName(selected.source)}</h2>
+              <h2>{captureText(selected, query).title}</h2>
               <small>
-                {day(selected.stamp)} · {fmt(selected.stamp)}
+                {sourceName(selected.source)} · {day(selected.stamp)} ·{" "}
+                {fmt(selected.stamp)}
               </small>
             </div>
             <button onClick={() => setZoom(!zoom)}>
               <ZoomIn size={16} />
               {zoom ? "Fit image" : "Actual size"}
+            </button>
+            <button
+              className="icon"
+              aria-label="Close dialog"
+              onClick={closeViewer}
+            >
+              <X />
             </button>
           </div>
           <div className={"viewer " + (zoom ? "zoom" : "")}>
@@ -951,13 +951,16 @@ function App() {
               Delete capture
             </button>
             <div>
+              <small>
+                {idx + 1} of {visible.length} on this page
+              </small>
               <button
                 className="icon"
                 aria-label="Previous capture"
                 disabled={idx <= 0}
                 onClick={() => open(visible[idx - 1])}
               >
-                <ChevronLeft />
+                <ChevronLeft /> Previous
               </button>
               <button
                 className="icon"
@@ -965,7 +968,7 @@ function App() {
                 disabled={idx < 0 || idx === visible.length - 1}
                 onClick={() => open(visible[idx + 1])}
               >
-                <ChevronRight />
+                Next <ChevronRight />
               </button>
             </div>
           </div>

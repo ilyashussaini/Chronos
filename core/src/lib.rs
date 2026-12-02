@@ -25,6 +25,7 @@ pub struct Hit {
     pub stamp: i64,
     pub source: String,
     pub snippet: String,
+    pub preview: String,
     pub cosine: Option<f32>,
 }
 
@@ -163,7 +164,7 @@ impl Archive {
                 "bm25(words),stamp DESC,id",
             )
         };
-        let sql = format!("SELECT id,stamp,capture.source,{excerpt} FROM {from} WHERE {condition}
+        let sql = format!("SELECT id,stamp,capture.source,{excerpt},substr(capture.body,1,600) FROM {from} WHERE {condition}
           AND (?2 IS NULL OR stamp>=?2) AND (?3 IS NULL OR stamp<?3) ORDER BY {order} LIMIT ?5 OFFSET ?4");
         let mut stmt = self.db.prepare(&sql)?;
         let rows = stmt.query_map(params![terms, start, end, offset, limit], |r| {
@@ -172,6 +173,7 @@ impl Archive {
                 stamp: r.get(1)?,
                 source: r.get(2)?,
                 snippet: r.get(3)?,
+                preview: r.get(4)?,
                 cosine: None,
             })
         })?;
@@ -196,6 +198,14 @@ impl Archive {
         Ok(fs::read(self.images.join(path))?)
     }
 
+    pub fn reference_frame(
+        &self,
+        last: Option<&(String, String)>,
+        stream: &str,
+    ) -> Option<Vec<u8>> {
+        last.filter(|(previous, _)| previous == stream)
+            .and_then(|(_, id)| self.image(id, false).ok())
+    }
     pub fn attempt(&self) -> Result<()> {
         self.db
             .execute("UPDATE capture_stats SET attempted=attempted+1", [])?;

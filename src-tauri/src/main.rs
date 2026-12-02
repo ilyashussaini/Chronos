@@ -63,9 +63,7 @@ async fn store(
         let reference = {
             let db = archive.lock().map_err(|_| "Archive unavailable")?;
             db.attempt().map_err(|e| e.to_string())?;
-            last.as_ref()
-                .filter(|(session, _)| session == &stream_id)
-                .and_then(|(_, id)| db.image(id, false).ok())
+            db.reference_frame(last.as_ref(), &stream_id)
         };
         use chronos_core::capture::{compress, decode, duplicate};
         let pixels = decode(&png).map_err(|e| e.to_string())?;
@@ -143,8 +141,13 @@ async fn erase(state: State<'_, AppState>, id: Option<String>) -> Reply<()> {
 }
 
 #[tauri::command]
-fn set_window_protection(window: tauri::WebviewWindow, exclude: bool) -> Reply<()> {
-    apply_window_protection(&window, exclude)
+fn set_window_protection(window: tauri::WebviewWindow, exclude: bool) -> Reply<Option<String>> {
+    apply_window_protection(&window, exclude)?;
+    // Chromium can expose the decimal HWND in a window:<id>:<flags> label.
+    #[cfg(windows)]
+    return Ok(Some((window.hwnd().map_err(|e| e.to_string())?.0 as usize).to_string()));
+    #[cfg(not(windows))]
+    Ok(None)
 }
 
 #[cfg(windows)]

@@ -267,6 +267,7 @@ impl Archive {
                             id: id.clone(),
                             stamp: r.get(0)?,
                             source: r.get(1)?,
+                            preview: r.get::<_, String>(2)?.chars().take(600).collect(),
                             snippet: passages(&r.get::<_, String>(2)?)
                                 .into_iter()
                                 .nth(candidate.passage)

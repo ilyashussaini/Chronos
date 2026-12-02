@@ -40,7 +40,7 @@ def run():
                             affinity["fail_next"] = False
                             raise RuntimeError("Simulated Windows affinity failure")
                         affinity["excluded"] = args["exclude"]
-                        return None
+                        return "12345"
                     if cmd == "store":
                         assert affinity["excluded"] is True
                     result = subprocess.run(
@@ -55,7 +55,17 @@ def run():
                     const pick = media.getDisplayMedia.bind(media);
                     media.getDisplayMedia = async (...args) => {
                         if (!await checkPickerProtection()) throw Error('Picker opened without protection');
-                        return pick(...args);
+                        window.pickerCount = (window.pickerCount || 0) + 1;
+                        if (window.holdPicker)
+                            await new Promise(resolve => { window.cancelPicker = resolve; });
+                        if (window.holdPicker) throw new DOMException("Canceled", "NotAllowedError");
+                        const stream = await pick(...args);
+                        if (window.simulateSelf) {
+                            const track = stream.getVideoTracks()[0];
+                            Object.defineProperty(track, 'label', {value: 'window:12345:0'});
+                            window.selfTrack = track;
+                        }
+                        return stream;
                     };
                 }""")
                 context.add_init_script("window.isTauri=true;window.__TAURI_INTERNALS__={invoke:(c,a={})=>desktopInvoke(c,a)}")
@@ -109,6 +119,13 @@ def run():
             choose = app.get_by_role("button", name="Choose window or display")
             expect(choose).to_be_disabled()
             app.get_by_role("checkbox").check()
+            app.evaluate("window.simulateSelf = true")
+            choose.click()
+            expect(app.get_by_text("Chronos cannot record its own window.", exact=False)).to_be_visible()
+            assert app.evaluate("window.selfTrack.readyState") == "ended"
+            app.evaluate("window.simulateSelf = false; window.pickerCount = 0")
+            app.get_by_role("button", name="Start capture", exact=True).click()
+            app.get_by_role("checkbox").check()
             choose.click()
             expect(app.get_by_text("Recording", exact=True)).to_be_visible()
             expect(app.get_by_text("1 capture", exact=True)).to_be_visible(timeout=30000)
@@ -120,11 +137,15 @@ def run():
             expect(excluded).to_be_visible()
             assert affinity["excluded"] is True
             app.get_by_role("button", name="Resume capture").click()
-            consent.get_by_role("checkbox").check()
-            expect(consent.get_by_role("button", name="Choose window or display")).to_be_enabled()
+            expect(app.get_by_text("Recording", exact=True)).to_be_visible()
+            assert app.evaluate("window.pickerCount") == 1
             assert affinity["excluded"] is True
-            consent.get_by_role("button", name="Close dialog").click()
+            app.evaluate("window.holdPicker = true")
+            app.get_by_role("button", name="Change source").click()
+            expect(app.get_by_text("Choosing source", exact=True)).to_be_visible()
+            assert app.evaluate("window.pickerCount") == 2
             app.get_by_role("button", name="Stop", exact=True).click()
+            app.evaluate("window.cancelPicker()")
             expect(visible).to_be_visible()
             expect(toggle).to_be_enabled()
             assert affinity["excluded"] is False
@@ -137,7 +158,7 @@ def run():
                 search.fill("astronomy equipment")
                 expect(app.get_by_text("No matching captures")).to_be_visible()
                 modes.select_option("semantic")
-                expect(app.locator(".result").filter(has_text="Cosine")).to_be_visible()
+                expect(app.locator(".result").filter(has_text="Related match")).to_be_visible()
                 modes.select_option("hybrid")
             search.fill("marigold telescope")
             result = app.locator(".result").filter(has_text="marigold telescope")
@@ -146,12 +167,27 @@ def run():
             if os.environ.get("CHRONOS_DEMO_IMAGE"):
                 expect(result.get_by_alt_text("Capture thumbnail")).to_be_visible()
                 app.screenshot(path=os.environ["CHRONOS_DEMO_IMAGE"])
-            result.click(timeout=10000)
+            if os.environ.get("CHRONOS_LAYOUT_DIR"):
+                folder=Path(os.environ["CHRONOS_LAYOUT_DIR"])
+                folder.mkdir(exist_ok=True,parents=True)
+                for width,height in [(760,560),(1180,810),(1440,900)]:
+                    app.set_viewport_size({"width":width,"height":height})
+                    assert app.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                    app.screenshot(path=folder/f"search-{width}.png")
+                app.set_viewport_size({"width":1180,"height":810})
+            search.focus()
+            search.press("ArrowDown")
+            expect(result).to_be_focused()
+            result.press("Enter")
             image = app.get_by_alt_text("Original captured screen")
             expect(image).to_be_visible()
             assert image.evaluate("img=>img.naturalWidth") > 320
+            if os.environ.get("CHRONOS_LAYOUT_DIR"):
+                app.screenshot(path=folder/"viewer.png")
             app.get_by_role("button", name="Actual size").click()
             expect(app.locator(".viewer.zoom")).to_be_visible()
+            app.keyboard.press("Escape")
+            expect(result).to_be_focused()
             browser.close()
 
             browser, app, affinity = launch()
