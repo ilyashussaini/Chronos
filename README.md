@@ -28,7 +28,7 @@ flowchart LR
  F --> V
 ```
 
-React and TypeScript manage source consent and the search interface. Tauri dispatches OCR, image processing and retrieval to Rust workers. Capture starts off. Pausing releases the media track. Windows must confirm capture exclusion before source selection. A generation counter discards late frames when users stop.
+React and TypeScript manage source consent and the search interface. Tauri dispatches OCR, image processing and retrieval to Rust workers. Capture starts off. Pausing retains the authorized source and stops sampling. Resume continues with one click; Stop releases the media tracks. Windows must confirm capture exclusion before source selection. A generation counter discards late frames when users stop.
 
 **Why two indexes?** BM25 rewards distinctive words such as project names. Sentence embeddings can find paraphrases. Hybrid combines their rankings. Indexing individual passages helps when a single screen contains several subjects. Search uses the strongest passage per screenshot and shows that excerpt. Original OCR stays intact for exact search.
 
@@ -48,6 +48,8 @@ These measurements use clean synthetic English content, Linux CPU inference and 
 2. Open the bundled synthetic observatory document. Share only that window. Capture twice without editing, then change a digit and capture again. Check the saved and skipped counters.
 3. Pause, resume the same source with one click, change source using the picker, and stop. Verify the stopped-screenshot preference with Snipping Tool and confirm exclusion during recording.
 4. Disconnect networking and restart. Search for **astronomy equipment**, inspect the image at actual size, filter by date, and delete only the synthetic test capture. Restart and verify its absence.
-5. Test the smallest window, your normal display scale and keyboard-only navigation. Windows native acceptance of this final redesign is pending.
+5. Test the smallest window, your normal display scale and keyboard-only navigation. The owner reports all eight final Windows capture acceptance tests passed on the verified session-fix portable build.
 
 [Engineering details, privacy limits and prerequisites](GUIDE.md)
+
+Chronos source code is available under the [MIT License](LICENSE). Bundled model and runtime components carry their own notices in the portable ZIP.
